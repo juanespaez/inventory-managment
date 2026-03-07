@@ -135,7 +135,7 @@ const DataUpload = () => {
             setTimeout(() => simulateUpload(id), 400);
         });
         if (newFiles.length > 0) setFiles((prev) => [...newFiles, ...prev]);
-    }, [defaultDataType]);
+    }, [defaultDataType, simulateUpload, toast]);
 
     const onDrop = (e: React.DragEvent) => {
         e.preventDefault();

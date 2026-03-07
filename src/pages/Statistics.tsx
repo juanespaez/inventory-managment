@@ -110,7 +110,7 @@ const Statistics = () => {
             }
         };
         load();
-    }, [period]);
+    }, [period, toast]);
 
     if (isLoading) {
         return (

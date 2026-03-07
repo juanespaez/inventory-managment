@@ -73,7 +73,7 @@ const PurchaseHistory = () => {
             }
         };
         load();
-    }, []);
+    }, [toast]);
 
     const filtered = purchases.filter((p) => {
         const matchSearch =
