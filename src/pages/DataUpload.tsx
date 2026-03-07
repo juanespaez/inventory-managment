@@ -90,6 +90,7 @@ const DataUpload = () => {
     const [files, setFiles] = useState<UploadedFile[]>([]);
     const [defaultDataType, setDefaultDataType] = useState<DataType>("ventas");
 
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     const simulateUpload = (fileId: string) => {
         let progress = 0;
         const interval = setInterval(() => {
