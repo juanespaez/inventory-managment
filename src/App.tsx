@@ -16,10 +16,13 @@ import Providers from "./pages/Providers";
 import Stock from "./pages/Stock";
 import PlateCalculator from "./pages/PlateCalculator";
 import Sales from "./pages/Sales";
+import PurchaseHistory from "./pages/PurchaseHistory";
+import Statistics from "./pages/Statistics";
+import DataUpload from "./pages/DataUpload";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
-/// first commit
+
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   const { isAuthenticated } = useAuth();
   if (!isAuthenticated) return <Navigate to="/" replace />;
@@ -33,32 +36,35 @@ const PublicRoute = ({ children }: { children: React.ReactNode }) => {
 };
 
 const App = () => (
-  <QueryClientProvider client={queryClient}>
-    <TooltipProvider>
-      <Toaster />
-      <Sonner />
-      <AuthProvider>
-        <BrowserRouter>
-          <Routes>
-            <Route path="/" element={<PublicRoute><Login /></PublicRoute>} />
-            <Route element={<ProtectedRoute><AppLayout /></ProtectedRoute>}>
-              <Route path="/dashboard" element={<Dashboard />} />
-              <Route path="/recipes" element={<Recipes />} />
-              <Route path="/costs" element={<Costs />} />
-              <Route path="/products" element={<Products />} />
-              <Route path="/notifications" element={<Notifications />} />
-              <Route path="/inventory" element={<Inventory />} />
-              <Route path="/providers" element={<Providers />} />
-              <Route path="/stock" element={<Stock />} />
-              <Route path="/plate-calculator" element={<PlateCalculator />} />
-              <Route path="/sales" element={<Sales />} />
-            </Route>
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </BrowserRouter>
-      </AuthProvider>
-    </TooltipProvider>
-  </QueryClientProvider>
+    <QueryClientProvider client={queryClient}>
+      <TooltipProvider>
+        <Toaster />
+        <Sonner />
+        <AuthProvider>
+          <BrowserRouter>
+            <Routes>
+              <Route path="/" element={<PublicRoute><Login /></PublicRoute>} />
+              <Route element={<ProtectedRoute><AppLayout /></ProtectedRoute>}>
+                <Route path="/dashboard" element={<Dashboard />} />
+                <Route path="/recipes" element={<Recipes />} />
+                <Route path="/costs" element={<Costs />} />
+                <Route path="/products" element={<Products />} />
+                <Route path="/notifications" element={<Notifications />} />
+                <Route path="/inventory" element={<Inventory />} />
+                <Route path="/providers" element={<Providers />} />
+                <Route path="/stock" element={<Stock />} />
+                <Route path="/plate-calculator" element={<PlateCalculator />} />
+                <Route path="/sales" element={<Sales />} />
+                <Route path="/purchase-history" element={<PurchaseHistory />} />
+                <Route path="/statistics" element={<Statistics />} />
+                <Route path="/data-upload" element={<DataUpload />} />
+              </Route>
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </BrowserRouter>
+        </AuthProvider>
+      </TooltipProvider>
+    </QueryClientProvider>
 );
 
 export default App;
