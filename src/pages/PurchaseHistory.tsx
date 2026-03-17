@@ -52,6 +52,18 @@ const statusVariant: Record<string, "default" | "secondary" | "destructive"> = {
     cancelado: "destructive",
 };
 
+const getProviderEval = (providerId: string): number => {
+    // Implement your evaluation logic here.
+    // This is a placeholder for demonstration purposes.
+    const providerScores: Record<string, number> = {
+        p1: 8, // Distribuidora García
+        p2: 7, // Lácteos del Valle
+        p3: 9, // Carnes Premium S.A.
+        p4: 6, // Verduras Frescas Coop.
+    };
+    return providerScores[providerId] || 5; // Default to 5 if provider not found
+};
+
 const PurchaseHistory = () => {
     const { toast } = useToast();
     const [purchases, setPurchases] = useState<Purchase[]>([]);
@@ -203,6 +215,7 @@ const PurchaseHistory = () => {
                                     <TableHead className="text-right">P. Unit.</TableHead>
                                     <TableHead className="text-right">Total</TableHead>
                                     <TableHead>Estado</TableHead>
+                                    <TableHead>Eval</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -217,6 +230,7 @@ const PurchaseHistory = () => {
                                         <TableCell>
                                             <Badge variant={statusVariant[p.status]}>{p.status}</Badge>
                                         </TableCell>
+                                        <TableCell className="text-sm">{getProviderEval(p.providerId)}</TableCell>
                                     </TableRow>
                                 ))}
                             </TableBody>

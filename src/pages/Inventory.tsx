@@ -33,7 +33,7 @@ const Inventory = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold font-display text-foreground">Inventory</h1>
-          <p className="text-muted-foreground mt-1">Consumable & non-consumable items</p>
+          <p className="text-muted-foreground mt-1">Raw Material & non-consumable items</p>
         </div>
         <Button><Plus className="w-4 h-4 mr-2" />Add Item</Button>
       </div>
@@ -43,13 +43,13 @@ const Inventory = () => {
         <Input placeholder="Search inventory..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-10" />
       </div>
 
-      <Tabs defaultValue="consumable">
+      <Tabs defaultValue="Raw-Material">
         <TabsList>
-          <TabsTrigger value="consumable">Consumable</TabsTrigger>
+          <TabsTrigger value="Raw-Material">Raw Material</TabsTrigger>
           <TabsTrigger value="non-consumable">Non-Consumable</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="consumable" className="mt-4">
+        <TabsContent value="Raw-Material" className="mt-4">
           <div className="bg-card rounded-xl border border-border overflow-x-auto">
             <Table>
               <TableHeader>
