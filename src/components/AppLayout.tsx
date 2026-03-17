@@ -46,9 +46,9 @@ const navItems = [
   { title: "Stock",              url: "/stock",             icon: BarChart3 },
   { title: "Plate Calculator",   url: "/plate-calculator",  icon: Calculator },
   { title: "Sales",              url: "/sales",             icon: ShoppingCart },
-  { title: "Historial Compras",  url: "/purchase-history",  icon: History },
-  { title: "Estadísticas",       url: "/statistics",        icon: BarChart2 },
-  { title: "Carga de Datos",     url: "/data-upload",       icon: Upload },
+  { title: "Providers History",  url: "/purchase-history",  icon: History },
+  { title: "Statistics",         url: "/statistics",        icon: BarChart2 },
+  { title: "Upload Data",        url: "/data-upload",       icon: Upload },
 ];
 
 function AppSidebarContent() {
