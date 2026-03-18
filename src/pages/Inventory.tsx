@@ -14,14 +14,6 @@ const consumable = [
   { id: 5, name: "Mozzarella", quantity: "3 kg", minStock: "5 kg", status: "Low" },
 ];
 
-const nonConsumable = [
-  { id: 1, name: "Chef Knives Set", quantity: "5 sets", condition: "Good" },
-  { id: 2, name: "Cutting Boards", quantity: "12 units", condition: "Fair" },
-  { id: 3, name: "Frying Pans", quantity: "8 units", condition: "Good" },
-  { id: 4, name: "Blender", quantity: "2 units", condition: "New" },
-  { id: 5, name: "Storage Containers", quantity: "30 units", condition: "Good" },
-];
-
 const inmuebles = [
   { id: 1, name: "Industrial Oven", quantity: "2 units", condition: "Good", status: "OK" },
   { id: 2, name: "Refrigeration Chamber", quantity: "1 unit", condition: "Excellent", status: "OK" },
