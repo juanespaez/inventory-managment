@@ -1,6 +1,6 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
-import { Package, Loader2, CheckCircle, Archive } from "lucide-react";
+import { Package, Loader2, CheckCircle } from "lucide-react";
 
 const stockData = {
   inStock: [
