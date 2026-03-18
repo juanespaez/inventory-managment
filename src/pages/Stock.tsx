@@ -58,7 +58,7 @@ const Stock = () => {
         <TabsList>
           <TabsTrigger value="in-stock">In Stock</TabsTrigger>
           <TabsTrigger value="in-process">In Process</TabsTrigger>
-          <TabsTrigger value="sold">Sold</TabsTrigger>
+          <TabsTrigger value="sold">Product Finished</TabsTrigger>
         </TabsList>
 
         <TabsContent value="in-stock" className="mt-4 space-y-3">
