@@ -12,6 +12,7 @@ interface Purchase {
     id: string;
     date: string;
     provider: string;
+    address: string;
     providerId: string;
     product: string;
     quantity: number;
@@ -29,14 +30,14 @@ interface ProviderSummary {
 }
 
 const MOCK_PURCHASES: Purchase[] = [
-    { id: "1", date: "2024-03-10", provider: "Distribuidora García", providerId: "p1", product: "Harina de trigo", quantity: 50, unit: "kg", unitPrice: 18.5, total: 925, status: "pagado" },
-    { id: "2", date: "2024-03-08", provider: "Lácteos del Valle", providerId: "p2", product: "Queso mozzarella", quantity: 20, unit: "kg", unitPrice: 85, total: 1700, status: "pagado" },
-    { id: "3", date: "2024-03-07", provider: "Distribuidora García", providerId: "p1", product: "Azúcar refinada", quantity: 30, unit: "kg", unitPrice: 22, total: 660, status: "pendiente" },
-    { id: "4", date: "2024-03-05", provider: "Carnes Premium S.A.", providerId: "p3", product: "Lomo de res", quantity: 15, unit: "kg", unitPrice: 180, total: 2700, status: "pagado" },
-    { id: "5", date: "2024-03-03", provider: "Lácteos del Valle", providerId: "p2", product: "Crema de leche", quantity: 10, unit: "lt", unitPrice: 45, total: 450, status: "pendiente" },
-    { id: "6", date: "2024-02-28", provider: "Carnes Premium S.A.", providerId: "p3", product: "Pollo entero", quantity: 25, unit: "kg", unitPrice: 65, total: 1625, status: "cancelado" },
-    { id: "7", date: "2024-02-25", provider: "Distribuidora García", providerId: "p1", product: "Aceite de oliva", quantity: 12, unit: "lt", unitPrice: 95, total: 1140, status: "pagado" },
-    { id: "8", date: "2024-02-22", provider: "Verduras Frescas Coop.", providerId: "p4", product: "Tomate cherry", quantity: 8, unit: "kg", unitPrice: 35, total: 280, status: "pagado" },
+    { id: "1", date: "2024-03-10", provider: "Distribuidora García", address: "789 Farm Rd, Green Valley USA", providerId: "p1", product: "Harina de trigo", quantity: 50, unit: "kg", unitPrice: 18.5, total: 925, status: "pagado" },
+    { id: "2", date: "2024-03-08", provider: "Lácteos del Valle",address: "789 Farm Rd, Red Valley USA", providerId: "p2", product: "Queso mozzarella", quantity: 20, unit: "kg", unitPrice: 85, total: 1700, status: "pagado" },
+    { id: "3", date: "2024-03-07", provider: "Distribuidora García",address: "69 Farm Rd, Green Valley USA", providerId: "p1", product: "Azúcar refinada", quantity: 30, unit: "kg", unitPrice: 22, total: 660, status: "pendiente" },
+    { id: "4", date: "2024-03-05", provider: "Carnes Premium S.A.",address: "789 Farm Rd, Green Alley USA", providerId: "p3", product: "Lomo de res", quantity: 15, unit: "kg", unitPrice: 180, total: 2700, status: "pagado" },
+    { id: "5", date: "2024-03-03", provider: "Lácteos del Valle",address: "789 Farm Rod, Green Valley USA", providerId: "p2", product: "Crema de leche", quantity: 10, unit: "lt", unitPrice: 45, total: 450, status: "pendiente" },
+    { id: "6", date: "2024-02-28", provider: "Carnes Premium S.A.",address: "789 House Rd, Green Valley USA", providerId: "p3", product: "Pollo entero", quantity: 25, unit: "kg", unitPrice: 65, total: 1625, status: "cancelado" },
+    { id: "7", date: "2024-02-25", provider: "Distribuidora García",address: "78909 Farm Rd, Green Valley USA", providerId: "p1", product: "Aceite de oliva", quantity: 12, unit: "lt", unitPrice: 95, total: 1140, status: "pagado" },
+    { id: "8", date: "2024-02-22", provider: "Verduras Frescas Coop.",address: "789 Farm Rd, Green Valley Wakanda", providerId: "p4", product: "Tomate cherry", quantity: 8, unit: "kg", unitPrice: 35, total: 280, status: "pagado" },
 ];
 
 const MOCK_PROVIDERS: ProviderSummary[] = [
@@ -211,6 +212,7 @@ const PurchaseHistory = () => {
                                     <TableHead>Fecha</TableHead>
                                     <TableHead>Proveedor</TableHead>
                                     <TableHead>Producto</TableHead>
+                                    <TableHead>Address</TableHead>
                                     <TableHead className="text-right">Cantidad</TableHead>
                                     <TableHead className="text-right">P. Unit.</TableHead>
                                     <TableHead className="text-right">Total</TableHead>
@@ -223,6 +225,7 @@ const PurchaseHistory = () => {
                                     <TableRow key={p.id} className="hover:bg-muted/50">
                                         <TableCell className="text-sm text-muted-foreground">{p.date}</TableCell>
                                         <TableCell className="font-medium text-sm">{p.provider}</TableCell>
+                                        <TableCell className="text-sm">{p.address}</TableCell>
                                         <TableCell className="text-sm">{p.product}</TableCell>
                                         <TableCell className="text-right text-sm">{p.quantity} {p.unit}</TableCell>
                                         <TableCell className="text-right text-sm">${p.unitPrice}</TableCell>
