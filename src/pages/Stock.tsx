@@ -1,6 +1,6 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
-import { Package, Loader2, CheckCircle, Archive } from "lucide-react";
+import { Package, Loader2, CheckCircle } from "lucide-react";
 
 const stockData = {
   inStock: [
@@ -58,7 +58,7 @@ const Stock = () => {
         <TabsList>
           <TabsTrigger value="in-stock">In Stock</TabsTrigger>
           <TabsTrigger value="in-process">In Process</TabsTrigger>
-          <TabsTrigger value="sold">Sold</TabsTrigger>
+          <TabsTrigger value="sold">Product Finished</TabsTrigger>
         </TabsList>
 
         <TabsContent value="in-stock" className="mt-4 space-y-3">
