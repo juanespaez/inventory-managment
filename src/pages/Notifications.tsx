@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Bell, AlertTriangle, Info, CheckCircle } from "lucide-react";
+import {AlertTriangle, Info, CheckCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
   DropdownMenu,
