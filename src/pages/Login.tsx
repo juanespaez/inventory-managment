@@ -17,7 +17,8 @@ const Login = () => {
     e.preventDefault();
     setError("");
     if (login(username, password)) {
-      navigate("/dashboard");
+      const dest = username === "chef" ? "/chef" : username === "waiter" ? "/waiter" : "/dashboard";
+      navigate(dest);
     } else {
       setError("Invalid credentials");
     }
