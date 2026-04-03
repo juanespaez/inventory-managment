@@ -219,7 +219,7 @@ export default function TableDetail() {
                     onClick={() =>
                       navigate(`/waiter/table/${table.id}/menu/${encodeURIComponent(cat.name)}`)
                     }
-                    className={`relative flex flex-col items-center justify-center gap-3 rounded-2xl bg-gradient-to-br ${cat.gradient} min-h-[400px] p-5 text-white shadow-md hover:shadow-xl hover:scale-[1.02] active:scale-[0.98] transition-all select-none cursor-pointer`}
+                    className={`relative flex flex-col items-center justify-center gap-3 rounded-2xl bg-gradient-to-br ${cat.gradient} min-h-[270px] p-5 text-white shadow-md hover:shadow-xl hover:scale-[1.02] active:scale-[0.98] transition-all select-none cursor-pointer`}
                   >
                     {/* Cart badge */}
                     {itemsInCart > 0 && (
