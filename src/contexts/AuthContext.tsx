@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, ReactNode } from "react";
 
-type UserRole = "manager" | "employee";
+type UserRole = "manager" | "employee" | "waiter" | "chef";
 
 interface User {
   username: string;
@@ -16,6 +16,7 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useAuth = () => {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error("useAuth must be inside AuthProvider");
@@ -30,8 +31,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const login = (username: string, password: string): boolean => {
     // Hardcoded manager credentials; employee logic can be added later via Python backend
-    if (username === "admin" && password === "admin") {
-      const u: User = { username: "admin", role: "manager" };
+    const credentials: Record<string, { role: UserRole }> = {
+      admin: { role: "manager" },
+      waiter: { role: "waiter" },
+      chef: { role: "chef" },
+    };
+    if (username in credentials && password === username) {
+      const u: User = { username, role: credentials[username].role };
       setUser(u);
       localStorage.setItem("restaurant_user", JSON.stringify(u));
       return true;

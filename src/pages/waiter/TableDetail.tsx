@@ -1,0 +1,402 @@
+import { useState } from "react";
+import { useParams, useNavigate } from "react-router-dom";
+import {
+  useOrders,
+  TableStatus,
+  MenuCategory,
+  OrderItem,
+} from "@/contexts/OrdersContext";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { ArrowLeft, ShoppingCart, Receipt, CheckCircle, X, Search } from "lucide-react";
+import MenuItemCard from "./MenuItemCard";
+
+// ── Category card config ───────────────────────────────────────────────────
+
+const CATEGORIES: {
+  name: MenuCategory;
+  emoji: string;
+  gradient: string;
+  description: string;
+}[] = [
+  {
+    name: "Entradas",
+    emoji: "🫓",
+    gradient: "from-amber-400 to-orange-500",
+    description: "Arepas, empanadas, patacones",
+  },
+  {
+    name: "Plato Fuerte",
+    emoji: "🍽️",
+    gradient: "from-emerald-400 to-teal-600",
+    description: "Bandeja, sancocho, ajiaco",
+  },
+  {
+    name: "Postres",
+    emoji: "🍮",
+    gradient: "from-rose-400 to-pink-600",
+    description: "Flan, brownie, arroz con leche",
+  },
+  {
+    name: "Bebidas",
+    emoji: "🥤",
+    gradient: "from-sky-400 to-blue-600",
+    description: "Jugos, agua, gaseosas",
+  },
+];
+
+const TABLE_STATUS: Record<TableStatus, { label: string; color: string }> = {
+  DISPONIBLE:      { label: "Disponible",     color: "bg-green-100 text-green-800" },
+  ABIERTA:         { label: "Abierta",         color: "bg-blue-100 text-blue-800" },
+  CON_PEDIDO:      { label: "Con pedido",      color: "bg-orange-100 text-orange-800" },
+  CUENTA_GENERADA: { label: "Cuenta generada", color: "bg-yellow-100 text-yellow-800" },
+  CERRADA:         { label: "Cerrada",         color: "bg-gray-100 text-gray-600" },
+};
+
+const ITEM_STATUS: Record<OrderItem["status"], { label: string; badgeClass: string }> = {
+  PENDIENTE:      { label: "Pendiente",  badgeClass: "bg-gray-100 text-gray-700" },
+  EN_PREPARACION: { label: "En prep.",   badgeClass: "bg-orange-100 text-orange-700" },
+  LISTO:          { label: "Listo",      badgeClass: "bg-green-100 text-green-800" },
+  ENTREGADO:      { label: "Entregado",  badgeClass: "bg-blue-100 text-blue-800" },
+  SIN_STOCK:      { label: "Sin stock",  badgeClass: "bg-red-100 text-red-800" },
+  CANCELADO:      { label: "Cancelado",  badgeClass: "bg-gray-100 text-gray-400" },
+};
+
+export default function TableDetail() {
+  const { tableId } = useParams<{ tableId: string }>();
+  const navigate = useNavigate();
+  const [search, setSearch] = useState("");
+  const {
+    tables,
+    menu,
+    pendingCart,
+    confirmPendingOrder,
+    clearPendingCart,
+    openTable,
+    getOrderForTable,
+    markDelivered,
+    cancelItem,
+    generateBill,
+    closeTable,
+    setPendingCartItem,
+  } = useOrders();
+
+  const table = tables.find((t) => t.id === tableId);
+  if (!table) return <p className="text-muted-foreground">Mesa no encontrada.</p>;
+
+  const order = getOrderForTable(table.id);
+  const cfg = TABLE_STATUS[table.status];
+
+  // Pending cart summary
+  const cartCount = Object.values(pendingCart).reduce((s, v) => s + v.qty, 0);
+  const cartTotal = Object.entries(pendingCart).reduce((sum, [id, v]) => {
+    const item = menu.find((m) => m.id === id);
+    return sum + (v.specialPrice ?? (item?.price ?? 0)) * v.qty;
+  }, 0);
+
+  const activeOrderItems = order?.items.filter((i) => i.status !== "CANCELADO") ?? [];
+  const orderTotal = activeOrderItems.reduce(
+    (sum, i) => sum + (i.specialPrice ?? i.price) * i.qty,
+    0
+  );
+  const allDone = !!order && order.items.every(
+    (i) => i.status === "ENTREGADO" || i.status === "CANCELADO"
+  );
+
+  const searchTerm = search.toLowerCase().trim();
+  const searchResults = searchTerm
+    ? menu.filter(
+        (m) =>
+          m.name.toLowerCase().includes(searchTerm) ||
+          m.description.toLowerCase().includes(searchTerm) ||
+          m.ingredients.some((ing) => ing.toLowerCase().includes(searchTerm))
+      )
+    : [];
+
+  const handleCloseTable = () => {
+    closeTable(table.id);
+    navigate("/waiter");
+  };
+
+  return (
+    <div className="animate-fade-in space-y-5">
+      {/* Header */}
+      <div className="flex items-center gap-2">
+        <Button variant="ghost" size="icon" onClick={() => navigate("/waiter")}>
+          <ArrowLeft className="w-5 h-5" />
+        </Button>
+        <h1 className="text-xl font-bold font-display">Mesa {table.number}</h1>
+        <span className={`text-xs font-medium px-2 py-1 rounded-full ml-auto ${cfg.color}`}>
+          {cfg.label}
+        </span>
+      </div>
+
+      {/* DISPONIBLE — open table */}
+      {table.status === "DISPONIBLE" && (
+        <div className="py-8 flex flex-col items-center gap-4">
+          <p className="text-muted-foreground text-sm">Mesa libre</p>
+          <Button className="w-full max-w-xs" onClick={() => openTable(table.id)}>
+            Abrir mesa
+          </Button>
+        </div>
+      )}
+
+      {/* CERRADA */}
+      {table.status === "CERRADA" && (
+        <div className="py-8 text-center text-muted-foreground text-sm">Mesa cerrada</div>
+      )}
+
+      {/* ACTIVE TABLE — category grid */}
+      {(table.status === "ABIERTA" ||
+        table.status === "CON_PEDIDO" ||
+        table.status === "CUENTA_GENERADA") && (
+        <>
+          {/* Search bar */}
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <Input
+              placeholder="Buscar plato, ingrediente…"
+              className="pl-9"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+
+          {/* Search results */}
+          {searchTerm && (
+            <section className="space-y-2">
+              {searchResults.length === 0 ? (
+                <p className="text-center text-muted-foreground text-sm py-6">
+                  Sin resultados para "{search}"
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {searchResults.map((item) => (
+                    <MenuItemCard
+                      key={item.id}
+                      item={item}
+                      entry={pendingCart[item.id] ?? { qty: 0 }}
+                      onUpdate={(patch) => setPendingCartItem(item.id, patch)}
+                      onDetail={() =>
+                        navigate(`/waiter/table/${table.id}/menu/${encodeURIComponent(item.category)}/item/${item.id}`)
+                      }
+                    />
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* Category cards 2×2 */}
+          {!searchTerm && <section>
+            <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">
+              Agregar al pedido
+            </h2>
+            <div className="grid grid-cols-2 gap-3">
+              {CATEGORIES.map((cat) => {
+                const itemsInCart = Object.entries(pendingCart)
+                  .filter(([id, v]) => {
+                    const menuItem = menu.find((m) => m.id === id);
+                    return menuItem?.category === cat.name && v.qty > 0;
+                  })
+                  .reduce((sum, [, v]) => sum + v.qty, 0);
+
+                return (
+                  <button
+                    key={cat.name}
+                    onClick={() =>
+                      navigate(`/waiter/table/${table.id}/menu/${encodeURIComponent(cat.name)}`)
+                    }
+                    className={`relative flex flex-col items-center justify-center gap-3 rounded-2xl bg-gradient-to-br ${cat.gradient} min-h-[270px] p-5 text-white shadow-md hover:shadow-xl hover:scale-[1.02] active:scale-[0.98] transition-all select-none cursor-pointer`}
+                  >
+                    {/* Cart badge */}
+                    {itemsInCart > 0 && (
+                      <span className="absolute top-3 right-3 bg-white text-gray-900 text-xs font-bold px-2 py-0.5 rounded-full shadow">
+                        {itemsInCart}
+                      </span>
+                    )}
+
+                    {/* Emoji */}
+                    <span className="text-6xl drop-shadow-sm leading-none">{cat.emoji}</span>
+
+                    {/* Name */}
+                    <div className="text-center">
+                      <p className="font-bold text-lg leading-tight drop-shadow-sm">{cat.name}</p>
+                      <p className="text-xs text-white/75 mt-0.5 leading-snug">{cat.description}</p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>}
+
+          {/* Pending cart summary */}
+          {cartCount > 0 && (
+            <section className="space-y-2">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-semibold flex items-center gap-2">
+                  <ShoppingCart className="w-4 h-4" />
+                  Por confirmar
+                  <span className="bg-primary text-primary-foreground text-xs font-bold px-1.5 py-0.5 rounded-full">
+                    {cartCount}
+                  </span>
+                </h2>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-xs text-muted-foreground h-7"
+                  onClick={clearPendingCart}
+                >
+                  Vaciar
+                </Button>
+              </div>
+              <div className="flex items-center justify-between py-2 px-3 bg-muted rounded-lg">
+                <span className="text-sm text-muted-foreground">
+                  {cartCount} ítem{cartCount !== 1 ? "s" : ""}
+                </span>
+                <span className="font-bold">${cartTotal.toLocaleString("es-CO")}</span>
+              </div>
+              <Button
+                className="w-full"
+                onClick={() => confirmPendingOrder(table.id)}
+              >
+                Confirmar pedido
+              </Button>
+            </section>
+          )}
+
+          {/* Active order */}
+          {order && activeOrderItems.length > 0 && (
+            <section className="space-y-3">
+              <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+                Pedido activo
+              </h2>
+              <div className="space-y-2">
+                {order.items.map((item) => {
+                  const sc = ITEM_STATUS[item.status];
+                  const isCancelled = item.status === "CANCELADO";
+                  return (
+                    <Card key={item.id}>
+                      <CardContent className="p-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex-1 min-w-0">
+                            <p
+                              className={`font-medium text-sm ${
+                                isCancelled ? "line-through text-muted-foreground" : ""
+                              }`}
+                            >
+                              {item.name} ×{item.qty}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              {item.specialPrice ? (
+                                <>
+                                  <span className="line-through">
+                                    ${item.price.toLocaleString("es-CO")}
+                                  </span>
+                                  {" → "}${item.specialPrice.toLocaleString("es-CO")}
+                                  {item.specialPriceMotivo && (
+                                    <span className="text-yellow-600">
+                                      {" "}({item.specialPriceMotivo})
+                                    </span>
+                                  )}
+                                </>
+                              ) : (
+                                `$${item.price.toLocaleString("es-CO")}`
+                              )}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <span
+                              className={`text-xs font-medium px-2 py-0.5 rounded-full ${sc.badgeClass}`}
+                            >
+                              {sc.label}
+                            </span>
+                            {item.status === "LISTO" && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-7 px-2 text-xs border-green-300 text-green-700 hover:bg-green-50"
+                                onClick={() => markDelivered(order.id, item.id)}
+                              >
+                                Entregar
+                              </Button>
+                            )}
+                            {item.status === "PENDIENTE" && (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive"
+                                onClick={() => cancelItem(order.id, item.id)}
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center justify-between py-2 border-t border-border">
+                <span className="font-semibold text-sm">Total</span>
+                <span className="font-bold text-lg">${orderTotal.toLocaleString("es-CO")}</span>
+              </div>
+
+              <div className="flex flex-col gap-2">
+                {table.status === "CON_PEDIDO" && (
+                  <Button
+                    variant="outline"
+                    className="w-full"
+                    onClick={() => generateBill(table.id)}
+                  >
+                    <Receipt className="w-4 h-4 mr-2" />
+                    Generar cuenta
+                  </Button>
+                )}
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button className="w-full" disabled={!allDone}>
+                      <CheckCircle className="w-4 h-4 mr-2" />
+                      Cerrar mesa
+                      {!allDone && (
+                        <span className="ml-1 text-xs opacity-60 font-normal">
+                          (entregar todos primero)
+                        </span>
+                      )}
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>¿Cerrar mesa {table.number}?</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        El pago se registra como confirmado. La mesa quedará disponible de inmediato.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                      <AlertDialogAction onClick={handleCloseTable}>Confirmar</AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+              </div>
+            </section>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

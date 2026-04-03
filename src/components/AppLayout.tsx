@@ -31,11 +31,13 @@ import {
   History,
   BarChart2,
   Upload,
+  Flame,
+  ClipboardList,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Outlet } from "react-router-dom";
 
-const navItems = [
+const managerNavItems = [
   { title: "Dashboard",          url: "/dashboard",        icon: LayoutDashboard },
   { title: "Recipes",            url: "/recipes",           icon: ChefHat },
   { title: "Costs",              url: "/costs",             icon: DollarSign },
@@ -49,6 +51,16 @@ const navItems = [
   { title: "Providers History",  url: "/purchase-history",  icon: History },
   { title: "Statistics",         url: "/statistics",        icon: BarChart2 },
   { title: "Upload Data",        url: "/data-upload",       icon: Upload },
+  { title: "Cocina",             url: "/chef",              icon: Flame },
+  { title: "Pedidos",            url: "/waiter",            icon: ClipboardList },
+];
+
+const chefNavItems = [
+  { title: "Cocina", url: "/chef", icon: Flame },
+];
+
+const waiterNavItems = [
+  { title: "Pedidos", url: "/waiter", icon: ClipboardList },
 ];
 
 function AppSidebarContent() {
@@ -56,6 +68,13 @@ function AppSidebarContent() {
   const navigate = useNavigate();
   const sidebar = useSidebar();
   const collapsed = sidebar.state === "collapsed";
+
+  const navItems =
+    user?.role === "chef"
+      ? chefNavItems
+      : user?.role === "waiter"
+      ? waiterNavItems
+      : managerNavItems;
 
   const handleLogout = () => {
     logout();

@@ -1,4 +1,4 @@
-import { LayoutDashboard, Package, ChefHat, ShoppingCart, Bell, Warehouse, TrendingUp, TrendingDown } from "lucide-react";
+import {Package, ChefHat, ShoppingCart, Bell, Warehouse, TrendingUp, TrendingDown } from "lucide-react";
 
 const stats = [
   { label: "Total Products", value: "248", icon: Package, trend: "+12%" },
