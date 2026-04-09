@@ -10,7 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ArrowLeft, Clock, Plus, Minus, Star, AlertTriangle } from "lucide-react";
+import { ArrowLeft, Clock, Plus, Minus, Star, AlertTriangle, SlidersHorizontal, ShieldAlert } from "lucide-react";
 
 const CATEGORY_GRADIENT: Record<MenuCategory, string> = {
   "Entradas":     "from-amber-400 to-orange-500",
@@ -30,6 +30,8 @@ export default function MenuItemDetail() {
   const navigate = useNavigate();
   const { menu, pendingCart, setPendingCartItem } = useOrders();
   const [showSpecialForm, setShowSpecialForm] = useState(false);
+  const [showPickyForm, setShowPickyForm] = useState(false);
+  const [showAllergyForm, setShowAllergyForm] = useState(false);
 
   const item = menu.find((m) => m.id === itemId);
   if (!item) return <p className="text-muted-foreground p-4">Plato no encontrado.</p>;
@@ -149,8 +151,8 @@ export default function MenuItemDetail() {
             Agregar al pedido
           </p>
 
+          {/* Qty + special price row */}
           <div className="flex items-center justify-between">
-            {/* Qty controls */}
             <div className="flex items-center gap-3">
               <Button
                 variant="outline"
@@ -172,7 +174,6 @@ export default function MenuItemDetail() {
               </Button>
             </div>
 
-            {/* Special price toggle */}
             <Button
               variant="ghost"
               size="sm"
@@ -218,6 +219,66 @@ export default function MenuItemDetail() {
                   ))}
                 </SelectContent>
               </Select>
+            </div>
+          )}
+
+          {/* Dietary options row */}
+          <div className="flex items-center gap-2">
+            {/* Picky eater toggle */}
+            <Button
+              variant="ghost"
+              size="sm"
+              className={`gap-1.5 ${
+                entry.pickyNote ? "text-amber-500" : "text-muted-foreground hover:text-amber-500"
+              }`}
+              onClick={() => setShowPickyForm((v) => !v)}
+            >
+              <SlidersHorizontal className="w-4 h-4" />
+              Preferencias
+            </Button>
+
+            {/* Allergy toggle */}
+            <Button
+              variant="ghost"
+              size="sm"
+              className={`gap-1.5 ${
+                entry.allergyNote ? "text-red-500" : "text-muted-foreground hover:text-red-500"
+              }`}
+              onClick={() => setShowAllergyForm((v) => !v)}
+            >
+              <ShieldAlert className="w-4 h-4" />
+              Alérgico
+            </Button>
+          </div>
+
+          {/* Picky eater form */}
+          {showPickyForm && (
+            <Input
+              placeholder="Ej: sin tomate, sin cebolla, sin picante…"
+              className="h-9 text-sm"
+              value={entry.pickyNote ?? ""}
+              onChange={(e) =>
+                setPendingCartItem(item.id, {
+                  pickyNote: e.target.value || undefined,
+                })
+              }
+            />
+          )}
+
+          {/* Allergy form */}
+          {showAllergyForm && (
+            <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2">
+              <ShieldAlert className="w-4 h-4 text-red-500 shrink-0" />
+              <Input
+                placeholder="Ej: alérgico al queso, sin lácteos…"
+                className="h-8 text-sm border-0 bg-transparent p-0 focus-visible:ring-0 text-red-700 placeholder:text-red-300"
+                value={entry.allergyNote ?? ""}
+                onChange={(e) =>
+                  setPendingCartItem(item.id, {
+                    allergyNote: e.target.value || undefined,
+                  })
+                }
+              />
             </div>
           )}
         </div>

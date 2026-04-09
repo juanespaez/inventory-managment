@@ -13,6 +13,8 @@ export interface OrderItem {
   status: ItemStatus;
   specialPrice?: number;
   specialPriceMotivo?: string;
+  pickyNote?: string;
+  allergyNote?: string;
 }
 
 export interface Order {
@@ -47,6 +49,8 @@ export interface PendingCartItem {
   qty: number;
   specialPrice?: number;
   specialPriceMotivo?: string;
+  pickyNote?: string;
+  allergyNote?: string;
 }
 
 interface ShiftRecommendation {
@@ -305,6 +309,8 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
           price: menuItem.price,
           ...(v.specialPrice ? { specialPrice: v.specialPrice } : {}),
           ...(v.specialPriceMotivo ? { specialPriceMotivo: v.specialPriceMotivo } : {}),
+          ...(v.pickyNote ? { pickyNote: v.pickyNote } : {}),
+          ...(v.allergyNote ? { allergyNote: v.allergyNote } : {}),
         };
       });
     if (items.length === 0) return;

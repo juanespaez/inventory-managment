@@ -13,7 +13,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog.tsx";
-import { Flame, CheckCircle2, Clock, ChevronRight } from "lucide-react";
+import { Flame, CheckCircle2, Clock, ChevronRight, SlidersHorizontal, ShieldAlert } from "lucide-react";
 
 const formatElapsed = (isoDate: string) => {
   const mins = Math.floor((Date.now() - new Date(isoDate).getTime()) / 60000);
@@ -75,7 +75,7 @@ export default function Chef() {
       )}
 
       {/* Incoming orders */}
-      <section>
+      <section className="rounded-xl border border-red-200 bg-red-50/50 p-4">
         <h2 className="text-lg font-semibold mb-3 flex items-center gap-2">
           Pedidos Entrantes
           {incomingOrders.length > 0 && (
@@ -85,30 +85,47 @@ export default function Chef() {
         {incomingOrders.length === 0 ? (
           <p className="text-muted-foreground text-sm">Sin pedidos pendientes</p>
         ) : (
-          <div className="grid gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
             {incomingOrders.map((order) => {
               const pendingItems = order.items.filter((i) => i.status === "PENDIENTE");
               return (
-                <Card key={order.id}>
+                <Card key={order.id} className="min-h-80">
                   <CardContent className="pt-4 pb-4 space-y-3">
                     <div className="flex items-center justify-between">
-                      <span className="font-bold text-xl">Mesa {getTableNumber(order.tableId)}</span>
-                      <span className="flex items-center gap-1 text-sm text-muted-foreground">
-                        <Clock className="w-3.5 h-3.5" />
+                      <span className="font-bold text-lg">Mesa {getTableNumber(order.tableId)}</span>
+                      <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                        <Clock className="w-3 h-3" />
                         {formatElapsed(order.createdAt)}
                       </span>
                     </div>
-                    <ul className="space-y-1">
+                    <ul className="space-y-3">
                       {pendingItems.map((item) => (
-                        <li key={item.id} className="flex items-center justify-between text-sm">
-                          <span>{item.name}</span>
-                          <Badge variant="secondary">×{item.qty}</Badge>
+                        <li key={item.id} className="space-y-2">
+                          <div className="flex items-center justify-between text-lg font-bold">
+                            <span>{item.name}</span>
+                            <Badge variant="secondary" className="text-base px-2.5 py-0.5">×{item.qty}</Badge>
+                          </div>
+                          {item.allergyNote && (
+                            <div className="flex items-center gap-3 w-full rounded-lg bg-red-100 border border-red-300 px-3 py-4">
+                              <ShieldAlert className="w-6 h-6 text-red-600 shrink-0" />
+                              <span className="text-base font-bold text-red-700 leading-snug">
+                                {item.allergyNote}
+                              </span>
+                            </div>
+                          )}
+                          {item.pickyNote && (
+                            <div className="flex items-center gap-3 w-full rounded-lg bg-amber-50 border border-amber-200 px-3 py-4">
+                              <SlidersHorizontal className="w-5 h-5 text-amber-600 shrink-0" />
+                              <span className="text-base text-amber-700 leading-snug">
+                                {item.pickyNote}
+                              </span>
+                            </div>
+                          )}
                         </li>
                       ))}
                     </ul>
                     <Button
-                      size="lg"
-                      className="w-full h-14 text-base bg-green-600 hover:bg-green-700"
+                      className="w-full h-14 text-base font-bold bg-green-600 hover:bg-green-700"
                       onClick={() => startOrderPreparation(order.id)}
                     >
                       Preparando
@@ -122,7 +139,7 @@ export default function Chef() {
       </section>
 
       {/* In-progress orders */}
-      <section>
+      <section className="rounded-xl border border-orange-200 bg-orange-50/50 p-4">
         <h2 className="text-lg font-semibold mb-3 flex items-center gap-2">
           En Preparación
           {inProgressOrders.length > 0 && (
@@ -132,36 +149,53 @@ export default function Chef() {
         {inProgressOrders.length === 0 ? (
           <p className="text-muted-foreground text-sm">Nada en preparación</p>
         ) : (
-          <div className="grid gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
             {inProgressOrders.map((order) => {
               const inPrepItems = order.items.filter((i) => i.status === "EN_PREPARACION");
               return (
-                <Card key={order.id} className="border-orange-200">
+                <Card key={order.id} className="border-orange-200 min-h-80">
                   <CardContent className="pt-4 pb-4 space-y-3">
                     <div className="flex items-center justify-between">
-                      <span className="font-bold text-xl">Mesa {getTableNumber(order.tableId)}</span>
-                      <span className="flex items-center gap-1 text-sm text-muted-foreground">
-                        <Clock className="w-3.5 h-3.5" />
+                      <span className="font-bold text-lg">Mesa {getTableNumber(order.tableId)}</span>
+                      <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                        <Clock className="w-3 h-3" />
                         {formatElapsed(order.createdAt)}
                       </span>
                     </div>
-                    <ul className="space-y-1">
+                    <ul className="space-y-3">
                       {inPrepItems.map((item) => (
-                        <li key={item.id} className="flex items-center justify-between text-sm">
-                          <span>{item.name}</span>
-                          <div className="flex items-center gap-2">
-                            <Badge variant="secondary">×{item.qty}</Badge>
-                            <Badge className="bg-orange-500 hover:bg-orange-500 text-white text-xs">
-                              EN PREP.
-                            </Badge>
+                        <li key={item.id} className="space-y-2">
+                          <div className="flex items-center justify-between text-base font-medium">
+                            <span>{item.name}</span>
+                            <div className="flex items-center gap-2">
+                              <Badge variant="secondary" className="text-sm px-2.5 py-0.5">×{item.qty}</Badge>
+                              <Badge className="bg-orange-500 hover:bg-orange-500 text-white text-xs">
+                                EN PREP.
+                              </Badge>
+                            </div>
                           </div>
+                          {item.allergyNote && (
+                            <div className="flex items-center gap-3 w-full rounded-lg bg-red-100 border border-red-300 px-3 py-4">
+                              <ShieldAlert className="w-6 h-6 text-red-600 shrink-0" />
+                              <span className="text-base font-bold text-red-700 leading-snug">
+                                {item.allergyNote}
+                              </span>
+                            </div>
+                          )}
+                          {item.pickyNote && (
+                            <div className="flex items-center gap-3 w-full rounded-lg bg-amber-50 border border-amber-200 px-3 py-4">
+                              <SlidersHorizontal className="w-5 h-5 text-amber-600 shrink-0" />
+                              <span className="text-base text-amber-700 leading-snug">
+                                {item.pickyNote}
+                              </span>
+                            </div>
+                          )}
                         </li>
                       ))}
                     </ul>
                     <Button
-                      size="lg"
                       variant="outline"
-                      className="w-full h-14 text-base border-orange-300 text-orange-700 hover:bg-orange-50"
+                      className="w-full h-14 text-base font-bold border-orange-300 text-orange-700 hover:bg-orange-50"
                       onClick={() => markOrderReady(order.id)}
                     >
                       Plato listo
