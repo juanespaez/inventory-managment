@@ -13,7 +13,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog.tsx";
-import { Flame, CheckCircle2, Clock, ChevronRight } from "lucide-react";
+import { Flame, CheckCircle2, Clock, ChevronRight, SlidersHorizontal, ShieldAlert } from "lucide-react";
 
 const formatElapsed = (isoDate: string) => {
   const mins = Math.floor((Date.now() - new Date(isoDate).getTime()) / 60000);
@@ -98,11 +98,25 @@ export default function Chef() {
                         {formatElapsed(order.createdAt)}
                       </span>
                     </div>
-                    <ul className="space-y-1">
+                    <ul className="space-y-2">
                       {pendingItems.map((item) => (
-                        <li key={item.id} className="flex items-center justify-between text-sm">
-                          <span>{item.name}</span>
-                          <Badge variant="secondary">×{item.qty}</Badge>
+                        <li key={item.id} className="space-y-1">
+                          <div className="flex items-center justify-between text-sm">
+                            <span>{item.name}</span>
+                            <Badge variant="secondary">×{item.qty}</Badge>
+                          </div>
+                          {item.pickyNote && (
+                            <p className="flex items-center gap-1 text-xs text-amber-600">
+                              <SlidersHorizontal className="w-3 h-3 shrink-0" />
+                              {item.pickyNote}
+                            </p>
+                          )}
+                          {item.allergyNote && (
+                            <p className="flex items-center gap-1 text-xs font-semibold text-red-600">
+                              <ShieldAlert className="w-3 h-3 shrink-0" />
+                              ⚠ {item.allergyNote}
+                            </p>
+                          )}
                         </li>
                       ))}
                     </ul>
@@ -145,16 +159,30 @@ export default function Chef() {
                         {formatElapsed(order.createdAt)}
                       </span>
                     </div>
-                    <ul className="space-y-1">
+                    <ul className="space-y-2">
                       {inPrepItems.map((item) => (
-                        <li key={item.id} className="flex items-center justify-between text-sm">
-                          <span>{item.name}</span>
-                          <div className="flex items-center gap-2">
-                            <Badge variant="secondary">×{item.qty}</Badge>
-                            <Badge className="bg-orange-500 hover:bg-orange-500 text-white text-xs">
-                              EN PREP.
-                            </Badge>
+                        <li key={item.id} className="space-y-1">
+                          <div className="flex items-center justify-between text-sm">
+                            <span>{item.name}</span>
+                            <div className="flex items-center gap-2">
+                              <Badge variant="secondary">×{item.qty}</Badge>
+                              <Badge className="bg-orange-500 hover:bg-orange-500 text-white text-xs">
+                                EN PREP.
+                              </Badge>
+                            </div>
                           </div>
+                          {item.pickyNote && (
+                            <p className="flex items-center gap-1 text-xs text-amber-600">
+                              <SlidersHorizontal className="w-3 h-3 shrink-0" />
+                              {item.pickyNote}
+                            </p>
+                          )}
+                          {item.allergyNote && (
+                            <p className="flex items-center gap-1 text-xs font-semibold text-red-600">
+                              <ShieldAlert className="w-3 h-3 shrink-0" />
+                              ⚠ {item.allergyNote}
+                            </p>
+                          )}
                         </li>
                       ))}
                     </ul>
