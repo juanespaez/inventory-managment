@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { UtensilsCrossed, Lock, User } from "lucide-react";
+import { Lock, User } from "lucide-react";
 
 const Login = () => {
   const { login } = useAuth();
@@ -29,11 +29,12 @@ const Login = () => {
       <div className="w-full max-w-md animate-fade-in">
         {/* Logo */}
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-primary mb-4">
-            <UtensilsCrossed className="w-8 h-8 text-primary-foreground" />
-          </div>
-          <h1 className="text-3xl font-bold font-display text-foreground">RestaurantOS</h1>
+          <img src="/favicon.svg" alt="FoodFlow" className="w-16 h-16 mx-auto mb-4" />
+          <h1 className="text-3xl font-bold font-display text-foreground">
+            <span className="text-foreground">Food</span><span className="text-orange-400">Flow</span>
+          </h1>
           <p className="text-muted-foreground mt-1">Inventory Management System</p>
+          <p className="text-muted-foreground/70 text-sm mt-2 italic">Know what you have. Cut what you waste.</p>
         </div>
 
         {/* Login Card */}
