@@ -1,0 +1,15 @@
+# Pings the Supabase project every 4 days to prevent free-tier pausing
+# (Supabase pauses projects after 7 days of inactivity)
+on:
+  schedule:
+    - cron: '0 12 */4 * *'
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase
+        run: |
+          curl -sf ${{ secrets.SUPABASE_URL }}/rest/v1/restaurants \
+            -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}" \
+            -H "Authorization: Bearer ${{ secrets.SUPABASE_ANON_KEY }}"
