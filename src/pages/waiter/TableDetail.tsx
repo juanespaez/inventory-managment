@@ -120,8 +120,7 @@ export default function TableDetail() {
     ? menu.filter(
         (m) =>
           m.name.toLowerCase().includes(searchTerm) ||
-          m.description.toLowerCase().includes(searchTerm) ||
-          m.ingredients.some((ing) => ing.toLowerCase().includes(searchTerm))
+          (m.description ?? "").toLowerCase().includes(searchTerm)
       )
     : [];
 
