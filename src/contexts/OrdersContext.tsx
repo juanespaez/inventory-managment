@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { supabase } from "@/lib/supabase";
 import { useAuth } from "./AuthContext";
 
 export type ItemStatus = "PENDIENTE" | "EN_PREPARACION" | "LISTO" | "ENTREGADO" | "SIN_STOCK" | "CANCELADO";
@@ -216,6 +217,21 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
   const invalidateTables = () => queryClient.invalidateQueries({ queryKey: ["tables"] });
   const invalidateOrders = () => queryClient.invalidateQueries({ queryKey: ["orders"] });
   const invalidateAll = () => { invalidateTables(); invalidateOrders(); };
+
+  // ── Real-time kitchen channel ─────────────────────────────────────────────
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const channel = supabase
+      .channel("kitchen-live")
+      .on("postgres_changes", { event: "*", schema: "public", table: "order_items" }, () => {
+        invalidateOrders();
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "orders" }, () => {
+        invalidateAll();
+      })
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [isAuthenticated]);
 
   // ── Mutations ─────────────────────────────────────────────────────────────
 
