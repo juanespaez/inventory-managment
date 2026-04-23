@@ -20,6 +20,8 @@ def list_inventory(user: CurrentUser, db: Session = Depends(get_db)):
             i.id::text,
             p.name,
             i.quantity,
+            i.vault_quantity,
+            i.process_quantity,
             i.min_stock,
             i.type,
             i.condition,

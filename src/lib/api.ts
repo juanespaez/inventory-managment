@@ -110,6 +110,10 @@ export const api = {
       request<void>(`/notifications/${id}`, { method: "DELETE" }),
   },
 
+  recipes: {
+    list: () => request<RecipeRow[]>("/recipes"),
+  },
+
   inventory: {
     list: () => request<InventoryRow[]>("/inventory"),
     update: (id: string, quantity: number) =>
@@ -284,10 +288,24 @@ export interface NotificationRow {
   created_at: string;
 }
 
+export interface RecipeRow {
+  id: string;
+  name: string;
+  portions: number;
+  cost_per_plate: number;
+  category: string | null;
+  ingredient_count: number;
+  vault_portions: number;
+  process_portions: number;
+  total_portions: number;
+}
+
 export interface InventoryRow {
   id: string;
   name: string;
   quantity: number;
+  vault_quantity: number;
+  process_quantity: number;
   min_stock: number;
   type: string;
   condition: string | null;
