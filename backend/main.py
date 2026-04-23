@@ -1,0 +1,49 @@
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic_settings import BaseSettings
+
+
+class Settings(BaseSettings):
+    allowed_origins: str = "http://localhost:8080"
+    database_url: str
+    jwt_secret: str
+    jwt_expire_minutes: int = 480
+    anthropic_api_key: str
+
+    class Config:
+        env_file = ".env"
+
+
+settings = Settings()
+
+from routers import auth, tables, orders, menu, chat, recommend
+from routers import dashboard, sales, stock, providers, purchases, notifications, inventory, stats
+
+app = FastAPI(title="FoodFlow API", version="0.1.0")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.allowed_origins.split(","),
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(auth.router,          prefix="/auth",          tags=["auth"])
+app.include_router(tables.router,        prefix="/tables",        tags=["tables"])
+app.include_router(orders.router,        prefix="/orders",        tags=["orders"])
+app.include_router(menu.router,          prefix="/menu",          tags=["menu"])
+app.include_router(chat.router,          prefix="/chat",          tags=["chat"])
+app.include_router(recommend.router,     prefix="/recommend",     tags=["recommend"])
+app.include_router(dashboard.router,     prefix="/dashboard",     tags=["dashboard"])
+app.include_router(sales.router,         prefix="/sales",         tags=["sales"])
+app.include_router(stock.router,         prefix="/stock",         tags=["stock"])
+app.include_router(providers.router,     prefix="/providers",     tags=["providers"])
+app.include_router(purchases.router,     prefix="/purchases",     tags=["purchases"])
+app.include_router(notifications.router, prefix="/notifications", tags=["notifications"])
+app.include_router(inventory.router,     prefix="/inventory",     tags=["inventory"])
+app.include_router(stats.router,         prefix="/stats",         tags=["stats"])
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
