@@ -22,6 +22,20 @@ class StatusUpdate(BaseModel):
     status: str
 
 
+def _create_lot(db: Session, restaurant_id: str, product_id: str, purchase_id: str, quantity: float, unit_price: float):
+    db.execute(text("""
+        INSERT INTO inventory_lots
+          (restaurant_id, product_id, source_purchase_id, quantity_remaining, unit_cost, location)
+        VALUES (:rid, :prod, :purch, :qty, :cost, 'vault')
+    """), {
+        "rid": restaurant_id,
+        "prod": product_id,
+        "purch": purchase_id,
+        "qty": quantity,
+        "cost": unit_price,
+    })
+
+
 @router.get("")
 def list_purchases(
     user: CurrentUser,
@@ -94,6 +108,10 @@ def create_purchase(body: PurchaseIn, user: CurrentUser, db: Session = Depends(g
         "status": body.status,
         "date": body.date,
     }).mappings().first()
+
+    if body.status == "pagado":
+        _create_lot(db, user.restaurant_id, body.product_id, row["id"], body.quantity, body.unit_price)
+
     db.commit()
     return dict(row)
 
@@ -103,9 +121,18 @@ def update_purchase_status(purchase_id: str, body: StatusUpdate, user: CurrentUs
     row = db.execute(text("""
         UPDATE purchases SET status = :status
         WHERE id = :id AND restaurant_id = :rid
-        RETURNING id::text, status
+        RETURNING id::text, product_id::text, quantity, unit_price, status
     """), {"status": body.status, "id": purchase_id, "rid": user.restaurant_id}).mappings().first()
     if not row:
         raise HTTPException(status_code=404, detail="Compra no encontrada")
+
+    if body.status == "pagado":
+        existing = db.execute(text("""
+            SELECT id FROM inventory_lots
+            WHERE source_purchase_id = :purch AND restaurant_id = :rid
+        """), {"purch": purchase_id, "rid": user.restaurant_id}).first()
+        if not existing:
+            _create_lot(db, user.restaurant_id, row["product_id"], purchase_id, row["quantity"], row["unit_price"])
+
     db.commit()
-    return dict(row)
+    return {"id": row["id"], "status": row["status"]}

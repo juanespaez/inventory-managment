@@ -116,6 +116,9 @@ export const api = {
 
   inventory: {
     list: () => request<InventoryRow[]>("/inventory"),
+    lots: () => request<LotRow[]>("/inventory/lots"),
+    updateLot: (id: string, data: { quantity_remaining: number; location?: string }) =>
+      request<LotRow>(`/inventory/lots/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
     update: (id: string, quantity: number) =>
       request<{ id: string; quantity: number }>(`/inventory/${id}`, {
         method: "PATCH",
@@ -302,14 +305,26 @@ export interface RecipeRow {
 
 export interface InventoryRow {
   id: string;
+  product_id: string;
   name: string;
   quantity: number;
   vault_quantity: number;
   process_quantity: number;
+  weighted_avg_cost: number;
   min_stock: number;
   type: string;
   condition: string | null;
   status: string;
+}
+
+export interface LotRow {
+  id: string;
+  product: string;
+  quantity_remaining: number;
+  unit_cost: number;
+  location: string;
+  received_at: string;
+  source_purchase_id: string | null;
 }
 
 export interface SalesStatRow {
