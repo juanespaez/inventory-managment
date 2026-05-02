@@ -133,6 +133,19 @@ export const api = {
     providerSpend: () => request<ProviderSpendRow[]>("/stats/provider-spend"),
   },
 
+  products: {
+    list: () => request<ProductRow[]>("/products"),
+  },
+
+  costs: {
+    summary: () => request<CostCategoryRow[]>("/costs/summary"),
+    recent: () => request<CostRecentRow[]>("/costs/recent"),
+  },
+
+  plateCalculator: {
+    list: () => request<PlateRow[]>("/plate-calculator"),
+  },
+
   recommend: {
     shift: (req: { restaurant_id: string; shift: string; day_of_week: number }) =>
       request<ShiftRecommendationResponse>("/recommend/shift", { method: "POST", body: JSON.stringify(req) }),
@@ -340,6 +353,43 @@ export interface WasteStatRow {
 export interface ProviderSpendRow {
   name: string;
   value: number;
+}
+
+export interface ProductRow {
+  id: string;
+  name: string;
+  category: string | null;
+  unit_name: string | null;
+  unit_abbr: string | null;
+  price_per_unit: number;
+  price_per_gram: number;
+  quantity_purchased_kg: number;
+  current_stock: number;
+  min_stock: number | null;
+  status: string;
+  stock_status: string;
+}
+
+export interface CostCategoryRow {
+  category: string;
+  total: number;
+}
+
+export interface CostRecentRow {
+  id: string;
+  label: string;
+  amount: number;
+  category: string;
+  date: string;
+}
+
+export interface PlateRow {
+  id: string;
+  recipe: string;
+  available: number;
+  limiting_ingredient: string;
+  limiting_stock: number;
+  cost_per_plate: number;
 }
 
 export interface ShiftRecommendationResponse {

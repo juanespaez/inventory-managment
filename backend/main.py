@@ -18,6 +18,7 @@ settings = Settings()
 
 from routers import auth, tables, orders, menu, chat, recommend
 from routers import dashboard, sales, stock, providers, purchases, notifications, inventory, stats, recipes
+from routers import products, costs, plate_calculator
 
 app = FastAPI(title="FoodFlow API", version="0.1.0")
 
@@ -43,6 +44,9 @@ app.include_router(notifications.router, prefix="/notifications", tags=["notific
 app.include_router(inventory.router,     prefix="/inventory",     tags=["inventory"])
 app.include_router(stats.router,         prefix="/stats",         tags=["stats"])
 app.include_router(recipes.router,       prefix="/recipes",       tags=["recipes"])
+app.include_router(products.router,      prefix="/products",      tags=["products"])
+app.include_router(costs.router,         prefix="/costs",         tags=["costs"])
+app.include_router(plate_calculator.router, prefix="/plate-calculator", tags=["plate-calculator"])
 
 
 @app.get("/health")

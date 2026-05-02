@@ -1,160 +1,129 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Plus, Search } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-
-const consumable = [
-  { id: 1, name: "Tomatoes", quantity: "50 kg", minStock: "10 kg", status: "OK" },
-  { id: 2, name: "Olive Oil", quantity: "2 L", minStock: "5 L", status: "Low" },
-  { id: 3, name: "Chicken Breast", quantity: "30 kg", minStock: "8 kg", status: "OK" },
-  { id: 4, name: "Flour", quantity: "100 lb", minStock: "20 lb", status: "OK" },
-  { id: 5, name: "Mozzarella", quantity: "3 kg", minStock: "5 kg", status: "Low" },
-];
-
-const inmuebles = [
-  { id: 1, name: "Industrial Oven", quantity: "2 units", condition: "Good", status: "OK" },
-  { id: 2, name: "Refrigeration Chamber", quantity: "1 unit", condition: "Excellent", status: "OK" },
-  { id: 3, name: "Stainless Steel Table", quantity: "6 units", condition: "Good", status: "Maintenance" },
-];
-
-const utensilios = [
-  { id: 1, name: "Chef Knives Set", quantity: "5 sets", condition: "Good", status: "OK" },
-  { id: 2, name: "Cutting Boards", quantity: "12 units", condition: "Fair", status: "Maintenance" },
-  { id: 3, name: "Frying Pans", quantity: "8 units", condition: "Good", status: "OK" },
-  { id: 4, name: "Blender", quantity: "2 units", condition: "New", status: "OK" },
-];
+import { api, InventoryRow } from "@/lib/api";
 
 const statusColor = (s: string) => {
   if (s === "OK") return "bg-success/10 text-success border-success/20";
-  if (s === "Maintenance") return "bg-warning/10 text-warning border-warning/20";
+  if (s === "Low") return "bg-warning/10 text-warning border-warning/20";
   return "bg-muted text-muted-foreground";
 };
+
 const Inventory = () => {
   const [search, setSearch] = useState("");
+
+  const { data: items = [], isLoading } = useQuery<InventoryRow[]>({
+    queryKey: ["inventory"],
+    queryFn: () => api.inventory.list(),
+  });
+
+  const filterBy = (type: string) =>
+    items
+      .filter((i) => i.type === type)
+      .filter((i) => i.name.toLowerCase().includes(search.toLowerCase()));
 
   return (
     <div className="space-y-6 animate-fade-in">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold font-display text-foreground">Inventory</h1>
-          <p className="text-muted-foreground mt-1">Raw Material & non-consumable items</p>
+          <h1 className="text-2xl md:text-3xl font-bold font-display text-foreground">Inventario</h1>
+          <p className="text-muted-foreground mt-1">Materia prima y elementos no consumibles</p>
         </div>
-        <Button><Plus className="w-4 h-4 mr-2" />Add Item</Button>
+        <Button><Plus className="w-4 h-4 mr-2" />Agregar</Button>
       </div>
 
       <div className="relative max-w-sm">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-        <Input placeholder="Search inventory..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-10" />
+        <Input placeholder="Buscar inventario..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-10" />
       </div>
 
-      <Tabs defaultValue="Raw-Material">
+      <Tabs defaultValue="consumable">
         <TabsList>
-          <TabsTrigger value="Raw-Material">Raw Material</TabsTrigger>
-          <TabsTrigger value="non-consumable">Non-Consumable</TabsTrigger>
+          <TabsTrigger value="consumable">Materia Prima</TabsTrigger>
+          <TabsTrigger value="non-consumable">No Consumibles</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="Raw-Material" className="mt-4">
+        <TabsContent value="consumable" className="mt-4">
           <div className="bg-card rounded-xl border border-border overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Item</TableHead>
-                  <TableHead>Quantity</TableHead>
-                  <TableHead>Min Stock</TableHead>
-                  <TableHead>Status</TableHead>
+                  <TableHead>Producto</TableHead>
+                  <TableHead>Bodega</TableHead>
+                  <TableHead>Proceso</TableHead>
+                  <TableHead>Total</TableHead>
+                  <TableHead>Min. Stock</TableHead>
+                  <TableHead>Estado</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {consumable
-                  .filter((c) => c.name.toLowerCase().includes(search.toLowerCase()))
-                  .map((item) => (
+                {isLoading ? (
+                  <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">Cargando...</TableCell></TableRow>
+                ) : filterBy("consumable").length === 0 ? (
+                  <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">No se encontraron resultados.</TableCell></TableRow>
+                ) : (
+                  filterBy("consumable").map((item) => (
                     <TableRow key={item.id}>
                       <TableCell className="font-medium">{item.name}</TableCell>
-                      <TableCell>{item.quantity}</TableCell>
-                      <TableCell className="text-muted-foreground">{item.minStock}</TableCell>
+                      <TableCell>{item.vault_quantity.toLocaleString("es-CO")}</TableCell>
+                      <TableCell>{item.process_quantity.toLocaleString("es-CO")}</TableCell>
+                      <TableCell className="font-semibold">{item.quantity.toLocaleString("es-CO")}</TableCell>
+                      <TableCell className="text-muted-foreground">{item.min_stock}</TableCell>
                       <TableCell>
                         <Badge variant="outline" className={statusColor(item.status)}>{item.status}</Badge>
                       </TableCell>
                     </TableRow>
-                  ))}
+                  ))
+                )}
               </TableBody>
             </Table>
           </div>
         </TabsContent>
 
         <TabsContent value="non-consumable" className="mt-4">
-          <Tabs defaultValue="utensilios">
+          <Tabs defaultValue="tool">
             <TabsList>
-              <TabsTrigger value="utensilios">Utensilios</TabsTrigger>
-              <TabsTrigger value="inmuebles">Inmuebles</TabsTrigger>
+              <TabsTrigger value="tool">Utensilios</TabsTrigger>
+              <TabsTrigger value="equipment">Inmuebles</TabsTrigger>
             </TabsList>
 
-            {/* UTENSILIOS */}
-            <TabsContent value="utensilios" className="mt-4">
-              <div className="bg-card rounded-xl border border-border overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Item</TableHead>
-                      <TableHead>Quantity</TableHead>
-                      <TableHead>Condition</TableHead>
-                      <TableHead>Status</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {utensilios
-                        .filter((c) => c.name.toLowerCase().includes(search.toLowerCase()))
-                        .map((item) => (
-                            <TableRow key={item.id}>
-                              <TableCell className="font-medium">{item.name}</TableCell>
-                              <TableCell>{item.quantity}</TableCell>
-                              <TableCell className="text-muted-foreground">{item.condition}</TableCell>
-                              <TableCell>
-                                <Badge variant="outline" className={statusColor(item.status)}>
-                                  {item.status}
-                                </Badge>
-                              </TableCell>
-                            </TableRow>
-                        ))}
-                  </TableBody>
-                </Table>
-              </div>
-            </TabsContent>
-
-            {/* INMUEBLES */}
-            <TabsContent value="inmuebles" className="mt-4">
-              <div className="bg-card rounded-xl border border-border overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Item</TableHead>
-                      <TableHead>Quantity</TableHead>
-                      <TableHead>Condition</TableHead>
-                      <TableHead>Status</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {inmuebles
-                        .filter((c) => c.name.toLowerCase().includes(search.toLowerCase()))
-                        .map((item) => (
-                            <TableRow key={item.id}>
-                              <TableCell className="font-medium">{item.name}</TableCell>
-                              <TableCell>{item.quantity}</TableCell>
-                              <TableCell className="text-muted-foreground">{item.condition}</TableCell>
-                              <TableCell>
-                                <Badge variant="outline" className={statusColor(item.status)}>
-                                  {item.status}
-                                </Badge>
-                              </TableCell>
-                            </TableRow>
-                        ))}
-                  </TableBody>
-                </Table>
-              </div>
-            </TabsContent>
+            {(["tool", "equipment"] as const).map((kind) => (
+              <TabsContent key={kind} value={kind} className="mt-4">
+                <div className="bg-card rounded-xl border border-border overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Item</TableHead>
+                        <TableHead>Cantidad</TableHead>
+                        <TableHead>Condición</TableHead>
+                        <TableHead>Estado</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {filterBy(kind).length === 0 ? (
+                        <TableRow><TableCell colSpan={4} className="text-center text-muted-foreground">No se encontraron resultados.</TableCell></TableRow>
+                      ) : (
+                        filterBy(kind).map((item) => (
+                          <TableRow key={item.id}>
+                            <TableCell className="font-medium">{item.name}</TableCell>
+                            <TableCell>{item.quantity}</TableCell>
+                            <TableCell className="text-muted-foreground">{item.condition ?? "—"}</TableCell>
+                            <TableCell>
+                              <Badge variant="outline" className={statusColor(item.status)}>{item.status}</Badge>
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+              </TabsContent>
+            ))}
           </Tabs>
         </TabsContent>
       </Tabs>
