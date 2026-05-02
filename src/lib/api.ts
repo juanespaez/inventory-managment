@@ -146,6 +146,22 @@ export const api = {
     list: () => request<PlateRow[]>("/plate-calculator"),
   },
 
+  imports: {
+    purchases: async (file: File): Promise<ImportResult> => {
+      const token = getToken();
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch(`${BASE_URL}/import/purchases`, {
+        method: "POST",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: fd,
+      });
+      if (!res.ok) throw new Error(await res.text());
+      return res.json();
+    },
+    logs: () => request<ImportLogRow[]>("/import/logs"),
+  },
+
   recommend: {
     shift: (req: { restaurant_id: string; shift: string; day_of_week: number }) =>
       request<ShiftRecommendationResponse>("/recommend/shift", { method: "POST", body: JSON.stringify(req) }),
@@ -390,6 +406,27 @@ export interface PlateRow {
   limiting_ingredient: string;
   limiting_stock: number;
   cost_per_plate: number;
+}
+
+export interface ImportError {
+  row: number;
+  error: string;
+}
+
+export interface ImportResult {
+  id: string;
+  file_name: string;
+  rows_imported: number;
+  errors: ImportError[];
+  imported_at: string;
+}
+
+export interface ImportLogRow {
+  id: string;
+  file_name: string;
+  rows_imported: number;
+  errors: ImportError[];
+  imported_at: string;
 }
 
 export interface ShiftRecommendationResponse {
