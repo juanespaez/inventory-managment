@@ -1,0 +1,3 @@
+ALTER TABLE inventory
+  ADD COLUMN vault_quantity   NUMERIC NOT NULL DEFAULT 0,
+  ADD COLUMN process_quantity NUMERIC NOT NULL DEFAULT 0;

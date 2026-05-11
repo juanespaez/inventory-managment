@@ -1,73 +1,189 @@
 import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Search } from "lucide-react";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useToast } from "@/hooks/use-toast";
+import { Plus, Search, Pencil, Trash2 } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { api, ProductRow, ProductIn } from "@/lib/api";
 
-const sampleProducts = [
-  { id: 1, name: "Tomatoes", category: "Vegetables", weight: "50 kg", unit: "kg", price: "$2.50/kg", status: "In Stock" },
-  { id: 2, name: "Olive Oil", category: "Oils", weight: "10 L", unit: "L", price: "$8.00/L", status: "Low Stock" },
-  { id: 3, name: "Chicken Breast", category: "Meat", weight: "30 kg", unit: "kg", price: "$6.50/kg", status: "In Stock" },
-  { id: 4, name: "Flour", category: "Dry Goods", weight: "100 lb", unit: "lb", price: "$1.20/lb", status: "In Stock" },
-  { id: 5, name: "Mozzarella", category: "Dairy", weight: "15 kg", unit: "kg", price: "$12.00/kg", status: "Low Stock" },
-  { id: 6, name: "Basil", category: "Herbs", weight: "500 g", unit: "g", price: "$0.05/g", status: "In Stock" },
-  { id: 7, name: "Salmon Fillet", category: "Seafood", weight: "20 lb", unit: "lb", price: "$14.00/lb", status: "Out of Stock" },
-];
+const statusColor = (s: string) => {
+  if (s === "In Stock") return "bg-success/10 text-success border-success/20";
+  if (s === "Low Stock") return "bg-warning/10 text-warning border-warning/20";
+  return "bg-destructive/10 text-destructive border-destructive/20";
+};
+
+const statusLabel = (s: string) => {
+  if (s === "In Stock") return "En stock";
+  if (s === "Low Stock") return "Bajo stock";
+  return "Agotado";
+};
+
+const EMPTY: ProductIn = { name: "", category: "", price_per_unit: 0, price_per_gram: 0, quantity_purchased_kg: 0, status: "active" };
 
 const Products = () => {
+  const { toast } = useToast();
+  const qc = useQueryClient();
   const [search, setSearch] = useState("");
-  const filtered = sampleProducts.filter((p) => p.name.toLowerCase().includes(search.toLowerCase()));
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<ProductRow | null>(null);
+  const [form, setForm] = useState<ProductIn>(EMPTY);
 
-  const statusColor = (s: string) => {
-    if (s === "In Stock") return "bg-success/10 text-success border-success/20";
-    if (s === "Low Stock") return "bg-warning/10 text-warning border-warning/20";
-    return "bg-destructive/10 text-destructive border-destructive/20";
+  const { data: products = [], isLoading } = useQuery<ProductRow[]>({
+    queryKey: ["products"],
+    queryFn: () => api.products.list(),
+  });
+
+  const invalidate = () => qc.invalidateQueries({ queryKey: ["products"] });
+
+  const create = useMutation({
+    mutationFn: (data: ProductIn) => api.products.create(data),
+    onSuccess: () => { invalidate(); setOpen(false); toast({ title: "Producto creado" }); },
+    onError: (e: Error) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  const update = useMutation({
+    mutationFn: (data: ProductIn) => api.products.update(editing!.id, data),
+    onSuccess: () => { invalidate(); setOpen(false); toast({ title: "Producto actualizado" }); },
+    onError: (e: Error) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  const deactivate = useMutation({
+    mutationFn: (id: string) => api.products.deactivate(id),
+    onSuccess: () => { invalidate(); toast({ title: "Producto desactivado" }); },
+    onError: (e: Error) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  const openCreate = () => { setEditing(null); setForm(EMPTY); setOpen(true); };
+  const openEdit = (p: ProductRow) => {
+    setEditing(p);
+    setForm({
+      name: p.name,
+      category: p.category ?? "",
+      price_per_unit: p.price_per_unit,
+      price_per_gram: p.price_per_gram,
+      quantity_purchased_kg: p.quantity_purchased_kg,
+      status: p.status,
+    });
+    setOpen(true);
   };
+
+  const handleSubmit = () => {
+    if (!form.name.trim()) return;
+    editing ? update.mutate(form) : create.mutate(form);
+  };
+
+  const filtered = products.filter((p) => p.name.toLowerCase().includes(search.toLowerCase()));
+  const isPending = create.isPending || update.isPending;
 
   return (
     <div className="space-y-6 animate-fade-in">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold font-display text-foreground">Products</h1>
-          <p className="text-muted-foreground mt-1">Manage products in any weight format</p>
+          <h1 className="text-2xl md:text-3xl font-bold font-display text-foreground">Productos</h1>
+          <p className="text-muted-foreground mt-1">Catálogo de ingredientes</p>
         </div>
-        <Button><Plus className="w-4 h-4 mr-2" />Add Product</Button>
+        <Button onClick={openCreate}><Plus className="w-4 h-4 mr-2" />Agregar producto</Button>
       </div>
 
       <div className="relative max-w-sm">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-        <Input placeholder="Search products..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-10" />
+        <Input placeholder="Buscar productos..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-10" />
       </div>
 
       <div className="bg-card rounded-xl border border-border overflow-x-auto">
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Product</TableHead>
-              <TableHead>Category</TableHead>
-              <TableHead>Quantity</TableHead>
-              <TableHead>Unit Price</TableHead>
-              <TableHead>Status</TableHead>
+              <TableHead>Producto</TableHead>
+              <TableHead>Categoría</TableHead>
+              <TableHead>Unidad</TableHead>
+              <TableHead>Stock actual</TableHead>
+              <TableHead>Precio/gr</TableHead>
+              <TableHead>Estado</TableHead>
+              <TableHead className="w-20" />
             </TableRow>
           </TableHeader>
           <TableBody>
-            {filtered.map((product) => (
-              <TableRow key={product.id} className="cursor-pointer hover:bg-muted/50">
-                <TableCell className="font-medium">{product.name}</TableCell>
-                <TableCell className="text-muted-foreground">{product.category}</TableCell>
-                <TableCell>{product.weight}</TableCell>
-                <TableCell>{product.price}</TableCell>
-                <TableCell>
-                  <Badge variant="outline" className={statusColor(product.status)}>
-                    {product.status}
-                  </Badge>
-                </TableCell>
-              </TableRow>
-            ))}
+            {isLoading ? (
+              <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">Cargando...</TableCell></TableRow>
+            ) : filtered.length === 0 ? (
+              <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">No se encontraron resultados.</TableCell></TableRow>
+            ) : (
+              filtered.map((p) => (
+                <TableRow key={p.id} className="hover:bg-muted/50">
+                  <TableCell className="font-medium">{p.name}</TableCell>
+                  <TableCell className="text-muted-foreground">{p.category ?? "—"}</TableCell>
+                  <TableCell className="text-muted-foreground">{p.unit_abbr ?? "—"}</TableCell>
+                  <TableCell>{p.current_stock.toLocaleString("es-CO")}</TableCell>
+                  <TableCell>${p.price_per_gram.toLocaleString("es-CO")}</TableCell>
+                  <TableCell>
+                    <Badge variant="outline" className={statusColor(p.stock_status)}>
+                      {statusLabel(p.stock_status)}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-1">
+                      <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(p)}>
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => deactivate.mutate(p.id)}>
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
           </TableBody>
         </Table>
       </div>
+
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>{editing ? "Editar producto" : "Nuevo producto"}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div>
+              <label className="text-sm font-medium">Nombre *</label>
+              <Input className="mt-1" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            </div>
+            <div>
+              <label className="text-sm font-medium">Categoría</label>
+              <Input className="mt-1" value={form.category ?? ""} onChange={(e) => setForm({ ...form, category: e.target.value })} />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-sm font-medium">Precio/unidad</label>
+                <Input className="mt-1" type="number" min="0" step="0.01"
+                  value={form.price_per_unit || ""}
+                  onChange={(e) => setForm({ ...form, price_per_unit: parseFloat(e.target.value) || 0 })} />
+              </div>
+              <div>
+                <label className="text-sm font-medium">Precio/gramo</label>
+                <Input className="mt-1" type="number" min="0" step="0.0001"
+                  value={form.price_per_gram || ""}
+                  onChange={(e) => setForm({ ...form, price_per_gram: parseFloat(e.target.value) || 0 })} />
+              </div>
+            </div>
+            <div>
+              <label className="text-sm font-medium">Cantidad comprada (kg)</label>
+              <Input className="mt-1" type="number" min="0" step="0.01"
+                value={form.quantity_purchased_kg || ""}
+                onChange={(e) => setForm({ ...form, quantity_purchased_kg: parseFloat(e.target.value) || 0 })} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
+            <Button onClick={handleSubmit} disabled={isPending || !form.name.trim()}>
+              {isPending ? "Guardando..." : "Guardar"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

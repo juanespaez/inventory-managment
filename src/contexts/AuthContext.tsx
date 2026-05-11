@@ -1,15 +1,18 @@
 import React, { createContext, useContext, useState, ReactNode } from "react";
+import { api } from "@/lib/api";
 
-type UserRole = "manager" | "employee" | "waiter" | "chef";
+type UserRole = "manager" | "waiter" | "chef";
 
 interface User {
   username: string;
   role: UserRole;
+  restaurantId: string;
+  displayName: string;
 }
 
 interface AuthContextType {
   user: User | null;
-  login: (username: string, password: string) => boolean;
+  login: (username: string, password: string) => Promise<boolean>;
   logout: () => void;
   isAuthenticated: boolean;
 }
@@ -23,31 +26,40 @@ export const useAuth = () => {
   return ctx;
 };
 
-export const AuthProvider = ({ children }: { children: ReactNode }) => {
-  const [user, setUser] = useState<User | null>(() => {
+function loadSavedUser(): User | null {
+  try {
     const saved = localStorage.getItem("restaurant_user");
     return saved ? JSON.parse(saved) : null;
-  });
+  } catch {
+    return null;
+  }
+}
 
-  const login = (username: string, password: string): boolean => {
-    // Hardcoded manager credentials; employee logic can be added later via Python backend
-    const credentials: Record<string, { role: UserRole }> = {
-      admin: { role: "manager" },
-      waiter: { role: "waiter" },
-      chef: { role: "chef" },
-    };
-    if (username in credentials && password === username) {
-      const u: User = { username, role: credentials[username].role };
-      setUser(u);
+export const AuthProvider = ({ children }: { children: ReactNode }) => {
+  const [user, setUser] = useState<User | null>(loadSavedUser);
+
+  const login = async (username: string, password: string): Promise<boolean> => {
+    try {
+      const res = await api.auth.login(username, password);
+      localStorage.setItem("api_token", res.token);
+      const u: User = {
+        username: res.username,
+        role: res.role as UserRole,
+        restaurantId: res.restaurant_id,
+        displayName: res.display_name,
+      };
       localStorage.setItem("restaurant_user", JSON.stringify(u));
+      setUser(u);
       return true;
+    } catch {
+      return false;
     }
-    return false;
   };
 
   const logout = () => {
-    setUser(null);
+    localStorage.removeItem("api_token");
     localStorage.removeItem("restaurant_user");
+    setUser(null);
   };
 
   return (

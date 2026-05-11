@@ -1,82 +1,180 @@
+import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Search, Truck } from "lucide-react";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
+import { Plus, Search, Truck, Pencil, Trash2 } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useState } from "react";
+import { api, ProviderRow, ProviderIn } from "@/lib/api";
 
-interface Provider {
-  id: number;
-  name: string;
-  contact: string;
-  email: string;
-  address: string;
-  category: string;
-  status: string;
-}
-
-const sampleProviders: Provider[] = [
-  { id: 1, name: "Fresh Foods Co.", contact: "+1 555-0101", email: "orders@freshfoods.com", address: "123 Main St, Anytown USA", category: "Vegetables & Fruits", status: "Active" },
-  { id: 2, name: "Ocean Catch Ltd.", contact: "+1 555-0102", email: "supply@oceancatch.com", address: "456 Ocean Ave, Seaville USA", category: "Seafood", status: "Active" },
-  { id: 3, name: "Farm Direct", contact: "+1 555-0103", email: "info@farmdirect.com", address: "789 Farm Rd, Green Valley USA", category: "Dairy & Eggs", status: "Active" },
-  { id: 4, name: "Grain Masters", contact: "+1 555-0104", email: "sales@grainmasters.com", address: "101 Grain St, Wheatfield USA", category: "Dry Goods", status: "Inactive" },
-  { id: 5, name: "Premium Meats", contact: "+1 555-0105", email: "orders@premiummeats.com", address: "202 Meat Ln, Butcher Town USA", category: "Meat", status: "Active" },
-];
+const EMPTY: ProviderIn = { name: "", contact: "", email: "", address: "", category: "", status: "active" };
 
 const Providers = () => {
+  const { toast } = useToast();
+  const qc = useQueryClient();
   const [search, setSearch] = useState("");
-  const filtered = sampleProviders.filter((p) => p.name.toLowerCase().includes(search.toLowerCase()));
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<ProviderRow | null>(null);
+  const [form, setForm] = useState<ProviderIn>(EMPTY);
+
+  const { data: providers = [], isLoading } = useQuery<ProviderRow[]>({
+    queryKey: ["providers"],
+    queryFn: () => api.providers.list(),
+  });
+
+  const invalidate = () => qc.invalidateQueries({ queryKey: ["providers"] });
+
+  const create = useMutation({
+    mutationFn: (data: ProviderIn) => api.providers.create(data),
+    onSuccess: () => { invalidate(); setOpen(false); toast({ title: "Proveedor creado" }); },
+    onError: (e: Error) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  const update = useMutation({
+    mutationFn: (data: ProviderIn) => api.providers.update(editing!.id, data),
+    onSuccess: () => { invalidate(); setOpen(false); toast({ title: "Proveedor actualizado" }); },
+    onError: (e: Error) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  const deactivate = useMutation({
+    mutationFn: (id: string) => api.providers.deactivate(id),
+    onSuccess: () => { invalidate(); toast({ title: "Proveedor desactivado" }); },
+    onError: (e: Error) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  const openCreate = () => { setEditing(null); setForm(EMPTY); setOpen(true); };
+  const openEdit = (p: ProviderRow) => {
+    setEditing(p);
+    setForm({ name: p.name, contact: p.contact ?? "", email: p.email ?? "", address: p.address ?? "", category: p.category ?? "", status: p.status });
+    setOpen(true);
+  };
+
+  const handleSubmit = () => {
+    if (!form.name.trim()) return;
+    editing ? update.mutate(form) : create.mutate(form);
+  };
+
+  const filtered = providers.filter((p) => p.name.toLowerCase().includes(search.toLowerCase()));
+  const isPending = create.isPending || update.isPending;
 
   return (
     <div className="space-y-6 animate-fade-in">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold font-display text-foreground">Providers</h1>
-          <p className="text-muted-foreground mt-1">Manage your suppliers</p>
+          <h1 className="text-2xl md:text-3xl font-bold font-display text-foreground">Proveedores</h1>
+          <p className="text-muted-foreground mt-1">Gestionar proveedores</p>
         </div>
-        <Button><Plus className="w-4 h-4 mr-2" />Add Provider</Button>
+        <Button onClick={openCreate}><Plus className="w-4 h-4 mr-2" />Agregar proveedor</Button>
       </div>
 
       <div className="relative max-w-sm">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-        <Input placeholder="Search providers..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-10" />
+        <Input placeholder="Buscar proveedores..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-10" />
       </div>
 
       <div className="bg-card rounded-xl border border-border overflow-x-auto">
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Provider</TableHead>
-              <TableHead>Category</TableHead>
-              <TableHead className="hidden md:table-cell">Contact</TableHead>
+              <TableHead>Proveedor</TableHead>
+              <TableHead>Categoría</TableHead>
+              <TableHead className="hidden md:table-cell">Contacto</TableHead>
               <TableHead className="hidden md:table-cell">Email</TableHead>
-              <TableHead className="hidden lg:table-cell">Address</TableHead>
-              <TableHead>Status</TableHead>
+              <TableHead className="hidden lg:table-cell">Dirección</TableHead>
+              <TableHead>Estado</TableHead>
+              <TableHead className="w-20" />
             </TableRow>
           </TableHeader>
           <TableBody>
-            {filtered.map((provider) => (
-              <TableRow key={provider.id} className="cursor-pointer hover:bg-muted/50">
-                <TableCell className="font-medium">
-                  <div className="flex items-center gap-2">
-                    <Truck className="w-4 h-4 text-muted-foreground hidden sm:block" />
-                    {provider.name}
-                  </div>
-                </TableCell>
-                <TableCell className="text-muted-foreground">{provider.category}</TableCell>
-                <TableCell className="hidden md:table-cell text-muted-foreground">{provider.contact}</TableCell>
-                <TableCell className="hidden md:table-cell text-muted-foreground">{provider.email}</TableCell>
-                <TableCell className="hidden lg:table-cell text-muted-foreground">{provider.address}</TableCell>
-                <TableCell>
-                  <Badge variant="outline" className={provider.status === "Active" ? "bg-success/10 text-success border-success/20" : "bg-muted text-muted-foreground"}>
-                    {provider.status}
-                  </Badge>
-                </TableCell>
-              </TableRow>
-            ))}
+            {isLoading ? (
+              <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">Cargando...</TableCell></TableRow>
+            ) : filtered.length === 0 ? (
+              <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">No se encontraron resultados.</TableCell></TableRow>
+            ) : (
+              filtered.map((provider) => (
+                <TableRow key={provider.id} className="hover:bg-muted/50">
+                  <TableCell className="font-medium">
+                    <div className="flex items-center gap-2">
+                      <Truck className="w-4 h-4 text-muted-foreground hidden sm:block" />
+                      {provider.name}
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-muted-foreground">{provider.category ?? "—"}</TableCell>
+                  <TableCell className="hidden md:table-cell text-muted-foreground">{provider.contact ?? "—"}</TableCell>
+                  <TableCell className="hidden md:table-cell text-muted-foreground">{provider.email ?? "—"}</TableCell>
+                  <TableCell className="hidden lg:table-cell text-muted-foreground">{provider.address ?? "—"}</TableCell>
+                  <TableCell>
+                    <Badge variant="outline" className={provider.status === "active" ? "bg-success/10 text-success border-success/20" : "bg-muted text-muted-foreground"}>
+                      {provider.status === "active" ? "Activo" : "Inactivo"}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-1">
+                      <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(provider)}>
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => deactivate.mutate(provider.id)}>
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
           </TableBody>
         </Table>
       </div>
+
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>{editing ? "Editar proveedor" : "Nuevo proveedor"}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div>
+              <label className="text-sm font-medium">Nombre *</label>
+              <Input className="mt-1" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            </div>
+            <div>
+              <label className="text-sm font-medium">Categoría</label>
+              <Input className="mt-1" value={form.category ?? ""} onChange={(e) => setForm({ ...form, category: e.target.value })} />
+            </div>
+            <div>
+              <label className="text-sm font-medium">Contacto</label>
+              <Input className="mt-1" value={form.contact ?? ""} onChange={(e) => setForm({ ...form, contact: e.target.value })} />
+            </div>
+            <div>
+              <label className="text-sm font-medium">Email</label>
+              <Input className="mt-1" type="email" value={form.email ?? ""} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+            </div>
+            <div>
+              <label className="text-sm font-medium">Dirección</label>
+              <Input className="mt-1" value={form.address ?? ""} onChange={(e) => setForm({ ...form, address: e.target.value })} />
+            </div>
+            <div>
+              <label className="text-sm font-medium">Estado</label>
+              <Select value={form.status ?? "active"} onValueChange={(v) => setForm({ ...form, status: v })}>
+                <SelectTrigger className="mt-1">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="active">Activo</SelectItem>
+                  <SelectItem value="inactive">Inactivo</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
+            <Button onClick={handleSubmit} disabled={isPending || !form.name.trim()}>
+              {isPending ? "Guardando..." : "Guardar"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
