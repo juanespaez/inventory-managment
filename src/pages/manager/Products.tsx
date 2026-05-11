@@ -1,11 +1,13 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Search } from "lucide-react";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useToast } from "@/hooks/use-toast";
+import { Plus, Search, Pencil, Trash2 } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { api, ProductRow } from "@/lib/api";
+import { api, ProductRow, ProductIn } from "@/lib/api";
 
 const statusColor = (s: string) => {
   if (s === "In Stock") return "bg-success/10 text-success border-success/20";
@@ -19,15 +21,62 @@ const statusLabel = (s: string) => {
   return "Agotado";
 };
 
+const EMPTY: ProductIn = { name: "", category: "", price_per_unit: 0, price_per_gram: 0, quantity_purchased_kg: 0, status: "activo" };
+
 const Products = () => {
+  const { toast } = useToast();
+  const qc = useQueryClient();
   const [search, setSearch] = useState("");
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<ProductRow | null>(null);
+  const [form, setForm] = useState<ProductIn>(EMPTY);
 
   const { data: products = [], isLoading } = useQuery<ProductRow[]>({
     queryKey: ["products"],
     queryFn: () => api.products.list(),
   });
 
+  const invalidate = () => qc.invalidateQueries({ queryKey: ["products"] });
+
+  const create = useMutation({
+    mutationFn: (data: ProductIn) => api.products.create(data),
+    onSuccess: () => { invalidate(); setOpen(false); toast({ title: "Producto creado" }); },
+    onError: (e: Error) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  const update = useMutation({
+    mutationFn: (data: ProductIn) => api.products.update(editing!.id, data),
+    onSuccess: () => { invalidate(); setOpen(false); toast({ title: "Producto actualizado" }); },
+    onError: (e: Error) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  const deactivate = useMutation({
+    mutationFn: (id: string) => api.products.deactivate(id),
+    onSuccess: () => { invalidate(); toast({ title: "Producto desactivado" }); },
+    onError: (e: Error) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  const openCreate = () => { setEditing(null); setForm(EMPTY); setOpen(true); };
+  const openEdit = (p: ProductRow) => {
+    setEditing(p);
+    setForm({
+      name: p.name,
+      category: p.category ?? "",
+      price_per_unit: p.price_per_unit,
+      price_per_gram: p.price_per_gram,
+      quantity_purchased_kg: p.quantity_purchased_kg,
+      status: p.status,
+    });
+    setOpen(true);
+  };
+
+  const handleSubmit = () => {
+    if (!form.name.trim()) return;
+    editing ? update.mutate(form) : create.mutate(form);
+  };
+
   const filtered = products.filter((p) => p.name.toLowerCase().includes(search.toLowerCase()));
+  const isPending = create.isPending || update.isPending;
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -36,7 +85,7 @@ const Products = () => {
           <h1 className="text-2xl md:text-3xl font-bold font-display text-foreground">Productos</h1>
           <p className="text-muted-foreground mt-1">Catálogo de ingredientes</p>
         </div>
-        <Button><Plus className="w-4 h-4 mr-2" />Agregar producto</Button>
+        <Button onClick={openCreate}><Plus className="w-4 h-4 mr-2" />Agregar producto</Button>
       </div>
 
       <div className="relative max-w-sm">
@@ -54,13 +103,14 @@ const Products = () => {
               <TableHead>Stock actual</TableHead>
               <TableHead>Precio/gr</TableHead>
               <TableHead>Estado</TableHead>
+              <TableHead className="w-20" />
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading ? (
-              <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">Cargando...</TableCell></TableRow>
+              <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">Cargando...</TableCell></TableRow>
             ) : filtered.length === 0 ? (
-              <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">No se encontraron resultados.</TableCell></TableRow>
+              <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">No se encontraron resultados.</TableCell></TableRow>
             ) : (
               filtered.map((p) => (
                 <TableRow key={p.id} className="hover:bg-muted/50">
@@ -74,12 +124,66 @@ const Products = () => {
                       {statusLabel(p.stock_status)}
                     </Badge>
                   </TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-1">
+                      <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(p)}>
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => deactivate.mutate(p.id)}>
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  </TableCell>
                 </TableRow>
               ))
             )}
           </TableBody>
         </Table>
       </div>
+
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>{editing ? "Editar producto" : "Nuevo producto"}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div>
+              <label className="text-sm font-medium">Nombre *</label>
+              <Input className="mt-1" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            </div>
+            <div>
+              <label className="text-sm font-medium">Categoría</label>
+              <Input className="mt-1" value={form.category ?? ""} onChange={(e) => setForm({ ...form, category: e.target.value })} />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-sm font-medium">Precio/unidad</label>
+                <Input className="mt-1" type="number" min="0" step="0.01"
+                  value={form.price_per_unit || ""}
+                  onChange={(e) => setForm({ ...form, price_per_unit: parseFloat(e.target.value) || 0 })} />
+              </div>
+              <div>
+                <label className="text-sm font-medium">Precio/gramo</label>
+                <Input className="mt-1" type="number" min="0" step="0.0001"
+                  value={form.price_per_gram || ""}
+                  onChange={(e) => setForm({ ...form, price_per_gram: parseFloat(e.target.value) || 0 })} />
+              </div>
+            </div>
+            <div>
+              <label className="text-sm font-medium">Cantidad comprada (kg)</label>
+              <Input className="mt-1" type="number" min="0" step="0.01"
+                value={form.quantity_purchased_kg || ""}
+                onChange={(e) => setForm({ ...form, quantity_purchased_kg: parseFloat(e.target.value) || 0 })} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
+            <Button onClick={handleSubmit} disabled={isPending || !form.name.trim()}>
+              {isPending ? "Guardando..." : "Guardar"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

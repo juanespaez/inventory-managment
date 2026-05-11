@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends
+from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -6,6 +7,13 @@ from services.auth import CurrentUser
 from services.db import get_db
 
 router = APIRouter()
+
+
+class CostIn(BaseModel):
+    label: str
+    amount: float
+    category: str
+    date: str | None = None
 
 
 @router.get("/summary")
@@ -38,3 +46,25 @@ def recent_costs(user: CurrentUser, db: Session = Depends(get_db)):
         LIMIT 20
     """), {"rid": user.restaurant_id}).mappings().all()
     return [dict(r) for r in rows]
+
+
+@router.post("", status_code=201)
+def create_cost(body: CostIn, user: CurrentUser, db: Session = Depends(get_db)):
+    row = db.execute(text("""
+        INSERT INTO cost_records (restaurant_id, label, amount, category, date)
+        VALUES (:rid, :label, :amount, :cat, COALESCE(CAST(NULLIF(:date, '') AS date), CURRENT_DATE))
+        RETURNING id::text, date::text
+    """), {
+        "rid": user.restaurant_id, "label": body.label,
+        "amount": body.amount, "cat": body.category, "date": body.date or "",
+    }).first()
+    db.commit()
+    return {"id": row[0], "date": row[1]}
+
+
+@router.delete("/{cost_id}", status_code=204)
+def delete_cost(cost_id: str, user: CurrentUser, db: Session = Depends(get_db)):
+    db.execute(text("""
+        DELETE FROM cost_records WHERE id = :id AND restaurant_id = :rid
+    """), {"id": cost_id, "rid": user.restaurant_id})
+    db.commit()

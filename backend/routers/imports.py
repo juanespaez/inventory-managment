@@ -1,6 +1,5 @@
 import csv
 import io
-from datetime import date
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlalchemy import text
@@ -138,6 +137,97 @@ async def import_purchases(
         "rows_imported": inserted,
         "errors": errors,
         "imported_at": log["imported_at"],
+    }
+
+
+PRODUCTS_HEADERS = ["name", "price_per_unit", "price_per_gram", "quantity_purchased_kg", "category", "status"]
+
+
+@router.post("/products")
+async def import_products(
+    user: CurrentUser,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+):
+    if not file.filename or not file.filename.lower().endswith(".csv"):
+        raise HTTPException(status_code=400, detail="Solo se aceptan archivos CSV")
+
+    content = _decode(await file.read())
+    reader = csv.DictReader(__import__("io").StringIO(content))
+
+    if not reader.fieldnames:
+        raise HTTPException(status_code=400, detail="CSV vacío")
+
+    missing = [h for h in ["name", "price_per_unit"] if h not in reader.fieldnames]
+    if missing:
+        raise HTTPException(status_code=400, detail=f"Faltan columnas requeridas: {', '.join(missing)}")
+
+    inserted = 0
+    errors: list[dict] = []
+
+    for row_num, row in enumerate(reader, start=2):
+        try:
+            name = (row.get("name") or "").strip()
+            if not name:
+                raise ValueError("name vacío")
+
+            price_per_unit = float((row.get("price_per_unit") or "0").strip())
+            price_per_gram = float((row.get("price_per_gram") or "0").strip())
+            qty_kg = float((row.get("quantity_purchased_kg") or "0").strip())
+            category_name = (row.get("category") or "").strip()
+            status = (row.get("status") or "activo").strip().lower()
+
+            category_id = None
+            if category_name:
+                cat = db.execute(text("""
+                    SELECT id FROM restaurant_categories
+                    WHERE restaurant_id = :rid AND lower(name) = lower(:name) AND entity_type = 'product'
+                    LIMIT 1
+                """), {"rid": user.restaurant_id, "name": category_name}).first()
+                if cat:
+                    category_id = str(cat[0])
+
+            existing = db.execute(text("""
+                SELECT id FROM products
+                WHERE restaurant_id = :rid AND lower(name) = lower(:name)
+                LIMIT 1
+            """), {"rid": user.restaurant_id, "name": name}).first()
+
+            if existing:
+                db.execute(text("""
+                    UPDATE products SET category_id = :cat, price_per_unit = :ppu,
+                        price_per_gram = :ppg, quantity_purchased_kg = :qpkg, status = :status
+                    WHERE id = :id
+                """), {
+                    "id": str(existing[0]), "cat": category_id, "ppu": price_per_unit,
+                    "ppg": price_per_gram, "qpkg": qty_kg, "status": status,
+                })
+            else:
+                db.execute(text("""
+                    INSERT INTO products (restaurant_id, name, category_id, price_per_unit, price_per_gram, quantity_purchased_kg, status)
+                    VALUES (:rid, :name, :cat, :ppu, :ppg, :qpkg, :status)
+                """), {
+                    "rid": user.restaurant_id, "name": name, "cat": category_id,
+                    "ppu": price_per_unit, "ppg": price_per_gram, "qpkg": qty_kg, "status": status,
+                })
+
+            inserted += 1
+        except (ValueError, TypeError) as e:
+            errors.append({"row": row_num, "error": str(e)})
+
+    log = db.execute(text("""
+        INSERT INTO import_logs (restaurant_id, file_name, rows_imported, errors)
+        VALUES (:rid, :fn, :n, CAST(:errs AS jsonb))
+        RETURNING id::text, imported_at::text
+    """), {
+        "rid": user.restaurant_id, "fn": file.filename, "n": inserted,
+        "errs": __import__("json").dumps(errors),
+    }).mappings().first()
+
+    db.commit()
+    return {
+        "id": log["id"], "file_name": file.filename,
+        "rows_imported": inserted, "errors": errors, "imported_at": log["imported_at"],
     }
 
 

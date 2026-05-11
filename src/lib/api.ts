@@ -112,6 +112,12 @@ export const api = {
 
   recipes: {
     list: () => request<RecipeRow[]>("/recipes"),
+    create: (data: RecipeIn) =>
+      request<{ id: string }>("/recipes", { method: "POST", body: JSON.stringify(data) }),
+    update: (id: string, data: RecipeIn) =>
+      request<{ id: string }>(`/recipes/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
+    delete: (id: string) =>
+      request<void>(`/recipes/${id}`, { method: "DELETE" }),
   },
 
   inventory: {
@@ -135,11 +141,21 @@ export const api = {
 
   products: {
     list: () => request<ProductRow[]>("/products"),
+    create: (data: ProductIn) =>
+      request<{ id: string }>("/products", { method: "POST", body: JSON.stringify(data) }),
+    update: (id: string, data: ProductIn) =>
+      request<{ id: string }>(`/products/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
+    deactivate: (id: string) =>
+      request<void>(`/products/${id}`, { method: "DELETE" }),
   },
 
   costs: {
     summary: () => request<CostCategoryRow[]>("/costs/summary"),
     recent: () => request<CostRecentRow[]>("/costs/recent"),
+    create: (data: CostIn) =>
+      request<{ id: string; date: string }>("/costs", { method: "POST", body: JSON.stringify(data) }),
+    delete: (id: string) =>
+      request<void>(`/costs/${id}`, { method: "DELETE" }),
   },
 
   plateCalculator: {
@@ -147,6 +163,18 @@ export const api = {
   },
 
   imports: {
+    products: async (file: File): Promise<ImportResult> => {
+      const token = getToken();
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch(`${BASE_URL}/import/products`, {
+        method: "POST",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: fd,
+      });
+      if (!res.ok) throw new Error(await res.text());
+      return res.json();
+    },
     purchases: async (file: File): Promise<ImportResult> => {
       const token = getToken();
       const fd = new FormData();
@@ -406,6 +434,29 @@ export interface PlateRow {
   limiting_ingredient: string;
   limiting_stock: number;
   cost_per_plate: number;
+}
+
+export interface ProductIn {
+  name: string;
+  category?: string;
+  price_per_unit?: number;
+  price_per_gram?: number;
+  quantity_purchased_kg?: number;
+  status?: string;
+}
+
+export interface RecipeIn {
+  name: string;
+  portions?: number;
+  cost_per_plate?: number;
+  category?: string;
+}
+
+export interface CostIn {
+  label: string;
+  amount: number;
+  category: string;
+  date?: string;
 }
 
 export interface ImportError {

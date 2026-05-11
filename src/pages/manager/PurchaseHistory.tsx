@@ -1,11 +1,14 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Search, Package, TrendingUp } from "lucide-react";
-import { api, PurchaseRow, ProviderSummary } from "@/lib/api";
+import { useToast } from "@/hooks/use-toast";
+import { Search, Package, TrendingUp, Plus } from "lucide-react";
+import { api, PurchaseRow, ProviderSummary, PurchaseIn } from "@/lib/api";
 
 const statusVariant: Record<string, "default" | "secondary" | "destructive"> = {
   pagado: "default",
@@ -13,10 +16,16 @@ const statusVariant: Record<string, "default" | "secondary" | "destructive"> = {
   cancelado: "destructive",
 };
 
+const EMPTY_FORM: PurchaseIn = { product_id: "", provider_id: "", quantity: 0, unit_price: 0, status: "pendiente", date: "" };
+
 const PurchaseHistory = () => {
+  const { toast } = useToast();
+  const qc = useQueryClient();
   const [search, setSearch] = useState("");
   const [selectedProvider, setSelectedProvider] = useState("all");
   const [selectedStatus, setSelectedStatus] = useState("all");
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState<PurchaseIn>(EMPTY_FORM);
 
   const { data: purchases = [], isLoading } = useQuery<PurchaseRow[]>({
     queryKey: ["purchases"],
@@ -26,6 +35,36 @@ const PurchaseHistory = () => {
   const { data: summaries = [] } = useQuery<ProviderSummary[]>({
     queryKey: ["provider-summary"],
     queryFn: () => api.purchases.providerSummary(),
+  });
+
+  const { data: providers = [] } = useQuery({
+    queryKey: ["providers"],
+    queryFn: () => api.providers.list(),
+    enabled: open,
+  });
+
+  const { data: products = [] } = useQuery({
+    queryKey: ["products"],
+    queryFn: () => api.products.list(),
+    enabled: open,
+  });
+
+  const invalidate = () => {
+    qc.invalidateQueries({ queryKey: ["purchases"] });
+    qc.invalidateQueries({ queryKey: ["provider-summary"] });
+    qc.invalidateQueries({ queryKey: ["inventory"] });
+  };
+
+  const create = useMutation({
+    mutationFn: (data: PurchaseIn) => api.purchases.create(data),
+    onSuccess: () => { invalidate(); setOpen(false); setForm(EMPTY_FORM); toast({ title: "Compra registrada" }); },
+    onError: (e: Error) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  const updateStatus = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: string }) => api.purchases.updateStatus(id, status),
+    onSuccess: () => { invalidate(); toast({ title: "Estado actualizado" }); },
+    onError: (e: Error) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
 
   const filtered = purchases.filter((p) => {
@@ -39,6 +78,11 @@ const PurchaseHistory = () => {
 
   const totalFiltered = filtered.reduce((sum, p) => sum + p.total, 0);
 
+  const handleSubmit = () => {
+    if (!form.product_id || form.quantity <= 0 || form.unit_price <= 0) return;
+    create.mutate({ ...form, provider_id: form.provider_id || undefined });
+  };
+
   return (
     <div className="space-y-6 animate-fade-in">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -46,6 +90,9 @@ const PurchaseHistory = () => {
           <h1 className="text-2xl md:text-3xl font-bold font-display text-foreground">Historial de compras</h1>
           <p className="text-muted-foreground mt-1">Registro de compras por proveedor</p>
         </div>
+        <Button onClick={() => { setForm(EMPTY_FORM); setOpen(true); }}>
+          <Plus className="w-4 h-4 mr-2" />Nueva compra
+        </Button>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -147,7 +194,16 @@ const PurchaseHistory = () => {
                     <TableCell className="text-right text-sm">${p.unit_price.toLocaleString("es-CO")}</TableCell>
                     <TableCell className="text-right font-semibold">${p.total.toLocaleString("es-CO")}</TableCell>
                     <TableCell>
-                      <Badge variant={statusVariant[p.status] ?? "secondary"}>{p.status}</Badge>
+                      {p.status === "pendiente" ? (
+                        <div className="flex items-center gap-1">
+                          <Badge variant="secondary">pendiente</Badge>
+                          <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => updateStatus.mutate({ id: p.id, status: "pagado" })}>
+                            Pagar
+                          </Button>
+                        </div>
+                      ) : (
+                        <Badge variant={statusVariant[p.status] ?? "secondary"}>{p.status}</Badge>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))
@@ -156,6 +212,87 @@ const PurchaseHistory = () => {
           </Table>
         </div>
       </div>
+
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Nueva compra</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div>
+              <label className="text-sm font-medium">Producto *</label>
+              <Select value={form.product_id} onValueChange={(v) => setForm({ ...form, product_id: v })}>
+                <SelectTrigger className="mt-1">
+                  <SelectValue placeholder="Seleccionar producto" />
+                </SelectTrigger>
+                <SelectContent>
+                  {products.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <label className="text-sm font-medium">Proveedor</label>
+              <Select value={form.provider_id ?? ""} onValueChange={(v) => setForm({ ...form, provider_id: v })}>
+                <SelectTrigger className="mt-1">
+                  <SelectValue placeholder="Seleccionar proveedor" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">Sin proveedor</SelectItem>
+                  {providers.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-sm font-medium">Cantidad *</label>
+                <Input className="mt-1" type="number" min="0" step="0.01"
+                  value={form.quantity || ""}
+                  onChange={(e) => setForm({ ...form, quantity: parseFloat(e.target.value) || 0 })} />
+              </div>
+              <div>
+                <label className="text-sm font-medium">Precio unitario *</label>
+                <Input className="mt-1" type="number" min="0" step="0.01"
+                  value={form.unit_price || ""}
+                  onChange={(e) => setForm({ ...form, unit_price: parseFloat(e.target.value) || 0 })} />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-sm font-medium">Fecha</label>
+                <Input className="mt-1" type="date"
+                  value={form.date ?? ""}
+                  onChange={(e) => setForm({ ...form, date: e.target.value })} />
+              </div>
+              <div>
+                <label className="text-sm font-medium">Estado</label>
+                <Select value={form.status ?? "pendiente"} onValueChange={(v) => setForm({ ...form, status: v })}>
+                  <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="pendiente">Pendiente</SelectItem>
+                    <SelectItem value="pagado">Pagado</SelectItem>
+                    <SelectItem value="cancelado">Cancelado</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            {form.quantity > 0 && form.unit_price > 0 && (
+              <p className="text-sm text-muted-foreground">
+                Total: <span className="font-semibold text-foreground">${(form.quantity * form.unit_price).toLocaleString("es-CO")}</span>
+              </p>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
+            <Button onClick={handleSubmit} disabled={create.isPending || !form.product_id || form.quantity <= 0 || form.unit_price <= 0}>
+              {create.isPending ? "Guardando..." : "Guardar"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

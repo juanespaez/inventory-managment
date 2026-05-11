@@ -1,12 +1,15 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Plus, Search } from "lucide-react";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
+import { Search, Pencil } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { api, InventoryRow } from "@/lib/api";
+import { api, InventoryRow, LotRow } from "@/lib/api";
 
 const statusColor = (s: string) => {
   if (s === "OK") return "bg-success/10 text-success border-success/20";
@@ -15,17 +18,47 @@ const statusColor = (s: string) => {
 };
 
 const Inventory = () => {
+  const { toast } = useToast();
+  const qc = useQueryClient();
   const [search, setSearch] = useState("");
+  const [editingLot, setEditingLot] = useState<LotRow | null>(null);
+  const [lotForm, setLotForm] = useState({ quantity_remaining: 0, location: "vault" });
 
   const { data: items = [], isLoading } = useQuery<InventoryRow[]>({
     queryKey: ["inventory"],
     queryFn: () => api.inventory.list(),
   });
 
+  const { data: lots = [] } = useQuery<LotRow[]>({
+    queryKey: ["inventory-lots"],
+    queryFn: () => api.inventory.lots(),
+  });
+
+  const updateLot = useMutation({
+    mutationFn: (data: { quantity_remaining: number; location?: string }) =>
+      api.inventory.updateLot(editingLot!.id, data),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["inventory"] });
+      qc.invalidateQueries({ queryKey: ["inventory-lots"] });
+      setEditingLot(null);
+      toast({ title: "Lote actualizado" });
+    },
+    onError: (e: Error) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  const openLotEdit = (lot: LotRow) => {
+    setEditingLot(lot);
+    setLotForm({ quantity_remaining: lot.quantity_remaining, location: lot.location });
+  };
+
   const filterBy = (type: string) =>
     items
       .filter((i) => i.type === type)
       .filter((i) => i.name.toLowerCase().includes(search.toLowerCase()));
+
+  const filteredLots = lots.filter((l) =>
+    l.product.toLowerCase().includes(search.toLowerCase())
+  );
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -34,7 +67,6 @@ const Inventory = () => {
           <h1 className="text-2xl md:text-3xl font-bold font-display text-foreground">Inventario</h1>
           <p className="text-muted-foreground mt-1">Materia prima y elementos no consumibles</p>
         </div>
-        <Button><Plus className="w-4 h-4 mr-2" />Agregar</Button>
       </div>
 
       <div className="relative max-w-sm">
@@ -46,6 +78,7 @@ const Inventory = () => {
         <TabsList>
           <TabsTrigger value="consumable">Materia Prima</TabsTrigger>
           <TabsTrigger value="non-consumable">No Consumibles</TabsTrigger>
+          <TabsTrigger value="lots">Lotes</TabsTrigger>
         </TabsList>
 
         <TabsContent value="consumable" className="mt-4">
@@ -126,7 +159,82 @@ const Inventory = () => {
             ))}
           </Tabs>
         </TabsContent>
+
+        <TabsContent value="lots" className="mt-4">
+          <div className="bg-card rounded-xl border border-border overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Producto</TableHead>
+                  <TableHead>Ubicación</TableHead>
+                  <TableHead className="text-right">Cantidad</TableHead>
+                  <TableHead className="text-right">Costo unit.</TableHead>
+                  <TableHead>Recibido</TableHead>
+                  <TableHead className="w-14" />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredLots.length === 0 ? (
+                  <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">No se encontraron resultados.</TableCell></TableRow>
+                ) : (
+                  filteredLots.map((lot) => (
+                    <TableRow key={lot.id} className="hover:bg-muted/50">
+                      <TableCell className="font-medium">{lot.product}</TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className={lot.location === "vault" ? "bg-primary/10 text-primary border-primary/20" : "bg-warning/10 text-warning border-warning/20"}>
+                          {lot.location === "vault" ? "Bodega" : "Proceso"}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right font-semibold">{lot.quantity_remaining.toLocaleString("es-CO")}</TableCell>
+                      <TableCell className="text-right text-muted-foreground">${lot.unit_cost.toLocaleString("es-CO")}</TableCell>
+                      <TableCell className="text-sm text-muted-foreground">
+                        {new Date(lot.received_at).toLocaleDateString("es-CO")}
+                      </TableCell>
+                      <TableCell>
+                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openLotEdit(lot)}>
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </TabsContent>
       </Tabs>
+
+      <Dialog open={!!editingLot} onOpenChange={(v) => !v && setEditingLot(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Editar lote — {editingLot?.product}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div>
+              <label className="text-sm font-medium">Cantidad restante</label>
+              <Input className="mt-1" type="number" min="0" step="0.01"
+                value={lotForm.quantity_remaining}
+                onChange={(e) => setLotForm({ ...lotForm, quantity_remaining: parseFloat(e.target.value) || 0 })} />
+            </div>
+            <div>
+              <label className="text-sm font-medium">Ubicación</label>
+              <Select value={lotForm.location} onValueChange={(v) => setLotForm({ ...lotForm, location: v })}>
+                <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="vault">Bodega</SelectItem>
+                  <SelectItem value="process">Proceso</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditingLot(null)}>Cancelar</Button>
+            <Button onClick={() => updateLot.mutate(lotForm)} disabled={updateLot.isPending}>
+              {updateLot.isPending ? "Guardando..." : "Guardar"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
