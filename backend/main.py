@@ -52,4 +52,4 @@ app.include_router(imports.router,       prefix="/import",        tags=["import"
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "allowed_origins": settings.allowed_origins}
+    return {"status": "ok"}
