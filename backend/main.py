@@ -24,7 +24,7 @@ app = FastAPI(title="FoodFlow API", version="0.1.0")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[o.strip() for o in settings.allowed_origins.split(",")],
+    allow_origins=[o.strip() for o in settings.allowed_origins.strip().split(",")],
     allow_methods=["*"],
     allow_headers=["*"],
 )
