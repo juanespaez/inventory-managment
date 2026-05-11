@@ -175,7 +175,7 @@ async def import_products(
             price_per_gram = float((row.get("price_per_gram") or "0").strip())
             qty_kg = float((row.get("quantity_purchased_kg") or "0").strip())
             category_name = (row.get("category") or "").strip()
-            status = (row.get("status") or "activo").strip().lower()
+            status = (row.get("status") or "active").strip().lower()
 
             category_id = None
             if category_name:

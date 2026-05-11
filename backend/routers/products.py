@@ -15,7 +15,7 @@ class ProductIn(BaseModel):
     price_per_unit: float = 0
     price_per_gram: float = 0
     quantity_purchased_kg: float = 0
-    status: str = "activo"
+    status: str = "active"
 
 
 def _resolve_category(db: Session, restaurant_id: str, name: str | None, entity_type: str) -> str | None:
@@ -105,6 +105,6 @@ def update_product(product_id: str, body: ProductIn, user: CurrentUser, db: Sess
 @router.delete("/{product_id}", status_code=204)
 def deactivate_product(product_id: str, user: CurrentUser, db: Session = Depends(get_db)):
     db.execute(text("""
-        UPDATE products SET status = 'inactivo' WHERE id = :id AND restaurant_id = :rid
+        UPDATE products SET status = 'inactive' WHERE id = :id AND restaurant_id = :rid
     """), {"id": product_id, "rid": user.restaurant_id})
     db.commit()

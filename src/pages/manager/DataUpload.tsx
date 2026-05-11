@@ -37,8 +37,8 @@ const downloadProductsTemplate = () =>
   downloadTemplate(
     PRODUCTS_HEADERS,
     [
-      "Pollo,8000,8,10,Carnes,activo",
-      "Queso mozzarella,15000,15,5,Lácteos,activo",
+      "Pollo,8000,8,10,Carnes,active",
+      "Queso mozzarella,15000,15,5,Lácteos,active",
     ],
     "plantilla_productos.csv"
   );
@@ -208,7 +208,7 @@ const DataUpload = () => {
               "name es el único campo requerido",
               "Si el producto ya existe (mismo nombre), se actualiza",
               "category debe coincidir con una categoría existente del restaurante",
-              "status debe ser: activo, inactivo",
+              "status debe ser: active, inactive",
             ]}
           />
         </TabsContent>

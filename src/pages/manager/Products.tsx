@@ -21,7 +21,7 @@ const statusLabel = (s: string) => {
   return "Agotado";
 };
 
-const EMPTY: ProductIn = { name: "", category: "", price_per_unit: 0, price_per_gram: 0, quantity_purchased_kg: 0, status: "activo" };
+const EMPTY: ProductIn = { name: "", category: "", price_per_unit: 0, price_per_gram: 0, quantity_purchased_kg: 0, status: "active" };
 
 const Products = () => {
   const { toast } = useToast();

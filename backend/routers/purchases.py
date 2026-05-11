@@ -96,7 +96,7 @@ def create_purchase(body: PurchaseIn, user: CurrentUser, db: Session = Depends(g
     total = body.quantity * body.unit_price
     row = db.execute(text("""
         INSERT INTO purchases (restaurant_id, provider_id, product_id, quantity, unit_price, total, status, date)
-        VALUES (:rid, :prov, :prod, :qty, :up, :total, :status, COALESCE(:date::date, CURRENT_DATE))
+        VALUES (:rid, :prov, :prod, :qty, :up, :total, :status, COALESCE(CAST(NULLIF(:date, '') AS date), CURRENT_DATE))
         RETURNING id::text, date::text, quantity, unit_price, total, status, created_at::text
     """), {
         "rid": user.restaurant_id,
@@ -106,7 +106,7 @@ def create_purchase(body: PurchaseIn, user: CurrentUser, db: Session = Depends(g
         "up": body.unit_price,
         "total": total,
         "status": body.status,
-        "date": body.date,
+        "date": body.date or "",
     }).mappings().first()
 
     if body.status == "pagado":
