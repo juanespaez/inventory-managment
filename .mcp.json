@@ -7,6 +7,13 @@
     "vercel": {
       "type": "http",
       "url": "https://mcp.vercel.com"
+    },
+    "render": {
+      "type": "http",
+      "url": "https://mcp.render.com/mcp",
+      "headers": {
+        "Authorization": "Bearer rnd_grsdFa42SjIR7DcsH855I2RRVwsB"
+      }
     }
   }
 }
