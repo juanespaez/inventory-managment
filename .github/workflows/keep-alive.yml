@@ -14,5 +14,5 @@ jobs:
             -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}" \
             -H "Authorization: Bearer ${{ secrets.SUPABASE_ANON_KEY }}"
 
-      - name: Ping Render backend
-        run: curl -sf https://inventory-managment-apui.onrender.com/health
+      - name: Ping EC2 backend
+        run: curl -sf http://13.59.150.189:8000/health
