@@ -152,7 +152,6 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
     staleTime: 10 * 60 * 1000,
     queryFn: () =>
       api.recommend.shift({
-        restaurant_id: user!.restaurantId,
         shift: "turno",
         day_of_week: new Date().getDay(),
       }),

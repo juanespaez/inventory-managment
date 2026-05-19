@@ -192,12 +192,11 @@ export const api = {
   },
 
   recommend: {
-    shift: (req: { restaurant_id: string; shift: string; day_of_week: number }) =>
+    shift: (req: { shift: string; day_of_week: number }) =>
       request<ShiftRecommendationResponse>("/recommend/shift", { method: "POST", body: JSON.stringify(req) }),
-    reorder: (req: { restaurant_id: string; product_id: string }) =>
+    reorder: (req: { product_id: string }) =>
       request("/recommend/reorder", { method: "POST", body: JSON.stringify(req) }),
-    eod: (restaurantId: string) =>
-      request(`/recommend/eod?restaurant_id=${restaurantId}`),
+    eod: () => request(`/recommend/eod`),
   },
 };
 

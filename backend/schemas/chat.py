@@ -2,7 +2,6 @@ from pydantic import BaseModel
 
 
 class ChatRequest(BaseModel):
-    restaurant_id: str
     message: str
 
 

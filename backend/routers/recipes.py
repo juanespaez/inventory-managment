@@ -3,10 +3,10 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from services.auth import CurrentUser
+from services.auth import CurrentUser, require_roles
 from services.db import get_db
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_roles("manager"))])
 
 
 class RecipeIn(BaseModel):

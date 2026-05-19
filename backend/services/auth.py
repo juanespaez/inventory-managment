@@ -57,3 +57,16 @@ def get_current_user(token: Annotated[str, Depends(oauth2_scheme)]) -> TokenData
 
 
 CurrentUser = Annotated[TokenData, Depends(get_current_user)]
+
+
+def require_roles(*allowed: str):
+    def _dep(user: TokenData = Depends(get_current_user)) -> TokenData:
+        if user.role not in allowed:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="No autorizado")
+        return user
+    return _dep
+
+
+ManagerUser = Annotated[TokenData, Depends(require_roles("manager"))]
+WaiterOrManager = Annotated[TokenData, Depends(require_roles("waiter", "manager"))]
+ChefOrManager = Annotated[TokenData, Depends(require_roles("chef", "manager"))]
