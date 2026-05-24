@@ -13,10 +13,13 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { useToast } from "@/hooks/use-toast";
-import { ChefHat, Plus, Search, Warehouse, FlaskConical, Pencil, Trash2, X, Eye } from "lucide-react";
+import { ChefHat, Plus, Search, Warehouse, FlaskConical, Pencil, Trash2, X, Eye, ChevronsUpDown, Check } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { api, RecipeRow, RecipeIn, ProductRow, RecipeDetail } from "@/lib/api";
+import CategoryCombobox from "@/components/CategoryCombobox";
 
 const EMPTY: RecipeIn = { name: "", portions: 1, cost_per_plate: 0, category: "" };
 
@@ -32,6 +35,9 @@ const Recipes = () => {
   // Ingredient picker (only meaningful when editing an existing recipe)
   const [pickProductId, setPickProductId] = useState<string>("");
   const [pickQty, setPickQty] = useState<string>("");
+  const [pickerOpen, setPickerOpen] = useState(false);
+  // Inline quantity editing: key = ingredient id, value = current input string
+  const [editingQty, setEditingQty] = useState<Record<string, string>>({});
 
   const { data: products = [] } = useQuery<ProductRow[]>({
     queryKey: ["products"],
@@ -71,6 +77,25 @@ const Recipes = () => {
     },
     onError: (e: Error) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
+
+  const updateIngredient = useMutation({
+    mutationFn: ({ recipeId, ingredientId, quantity }: { recipeId: string; ingredientId: string; quantity: number }) =>
+      api.recipes.updateIngredient(recipeId, ingredientId, quantity),
+    onSuccess: (_data, vars) => {
+      if (editing) qc.invalidateQueries({ queryKey: ["recipe-detail", editing.id] });
+      setEditingQty((prev) => { const n = { ...prev }; delete n[vars.ingredientId]; return n; });
+    },
+    onError: (e: Error) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  const commitQty = (ingredientId: string, raw: string) => {
+    const qty = parseFloat(raw);
+    if (!editing || isNaN(qty) || qty <= 0) {
+      setEditingQty((prev) => { const n = { ...prev }; delete n[ingredientId]; return n; });
+      return;
+    }
+    updateIngredient.mutate({ recipeId: editing.id, ingredientId, quantity: qty });
+  };
 
   const { data: recipes = [], isLoading } = useQuery<RecipeRow[]>({
     queryKey: ["recipes"],
@@ -209,7 +234,12 @@ const Recipes = () => {
             </div>
             <div>
               <label className="text-sm font-medium">Categoría</label>
-              <Input className="mt-1" value={form.category ?? ""} onChange={(e) => setForm({ ...form, category: e.target.value })} />
+              <CategoryCombobox
+                entityType="recipe"
+                value={form.category ?? ""}
+                onChange={(v) => setForm({ ...form, category: v })}
+                className="mt-1 h-10 text-sm"
+              />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -237,7 +267,30 @@ const Recipes = () => {
                     (editingDetail?.ingredients ?? []).map((ing) => (
                       <div key={ing.id} className="flex items-center gap-2 text-sm">
                         <span className="flex-1 truncate">{ing.product_name}</span>
-                        <span className="text-muted-foreground tabular-nums">{ing.quantity} g</span>
+                        {editingQty[ing.id] !== undefined ? (
+                          <Input
+                            autoFocus
+                            className="w-20 h-6 text-xs text-right px-1"
+                            type="number"
+                            min="0"
+                            step="0.1"
+                            value={editingQty[ing.id]}
+                            onChange={(e) => setEditingQty((prev) => ({ ...prev, [ing.id]: e.target.value }))}
+                            onBlur={() => commitQty(ing.id, editingQty[ing.id])}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") commitQty(ing.id, editingQty[ing.id]);
+                              if (e.key === "Escape") setEditingQty((prev) => { const n = { ...prev }; delete n[ing.id]; return n; });
+                            }}
+                          />
+                        ) : (
+                          <button
+                            className="text-muted-foreground tabular-nums hover:text-foreground hover:underline"
+                            onClick={() => setEditingQty((prev) => ({ ...prev, [ing.id]: String(ing.quantity) }))}
+                            title="Clic para editar"
+                          >
+                            {ing.quantity} g
+                          </button>
+                        )}
                         <Button
                           variant="ghost"
                           size="icon"
@@ -252,20 +305,36 @@ const Recipes = () => {
                   )}
                 </div>
                 <div className="mt-2 flex gap-2">
-                  <Select value={pickProductId} onValueChange={setPickProductId}>
-                    <SelectTrigger className="flex-1 h-9 text-sm">
-                      <SelectValue placeholder="Ingrediente del inventario" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {products.length === 0 ? (
-                        <SelectItem value="__none" disabled>No hay productos</SelectItem>
-                      ) : (
-                        products.map((p) => (
-                          <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
-                        ))
-                      )}
-                    </SelectContent>
-                  </Select>
+                  <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
+                    <PopoverTrigger asChild>
+                      <Button variant="outline" role="combobox" className="flex-1 h-9 text-sm justify-between font-normal">
+                        <span className="truncate">
+                          {pickProductId ? (products.find((p) => p.id === pickProductId)?.name ?? "Ingrediente") : "Ingrediente del inventario"}
+                        </span>
+                        <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" />
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-64 p-0" align="start">
+                      <Command>
+                        <CommandInput placeholder="Buscar ingrediente..." className="h-9" />
+                        <CommandList>
+                          <CommandEmpty>No encontrado.</CommandEmpty>
+                          <CommandGroup>
+                            {products.map((p) => (
+                              <CommandItem
+                                key={p.id}
+                                value={p.name}
+                                onSelect={() => { setPickProductId(p.id); setPickerOpen(false); }}
+                              >
+                                <Check className={cn("mr-2 h-3.5 w-3.5", pickProductId === p.id ? "opacity-100" : "opacity-0")} />
+                                {p.name}
+                              </CommandItem>
+                            ))}
+                          </CommandGroup>
+                        </CommandList>
+                      </Command>
+                    </PopoverContent>
+                  </Popover>
                   <Input
                     className="w-24 h-9 text-sm"
                     type="number"

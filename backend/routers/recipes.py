@@ -22,6 +22,10 @@ class RecipeIngredientIn(BaseModel):
     quantity: float  # grams (or unit) — UI uses grams
 
 
+class IngredientQtyIn(BaseModel):
+    quantity: float
+
+
 def _resolve_category(db: Session, restaurant_id: str, name: str | None) -> str | None:
     if not name:
         return None
@@ -185,6 +189,20 @@ def add_ingredient(recipe_id: str, body: RecipeIngredientIn, user: CurrentUser, 
         "rid": user.restaurant_id, "recipe": recipe_id,
         "prod": body.product_id, "qty": body.quantity,
     }).first()
+    db.commit()
+    return {"id": row[0]}
+
+
+@router.patch("/{recipe_id}/ingredients/{ingredient_id}")
+def update_ingredient(recipe_id: str, ingredient_id: str, body: IngredientQtyIn, user: CurrentUser, db: Session = Depends(get_db)):
+    row = db.execute(text("""
+        UPDATE recipe_ingredients
+        SET quantity = :qty
+        WHERE id = :id AND recipe_id = :rid_recipe AND restaurant_id = :rid
+        RETURNING id::text
+    """), {"qty": body.quantity, "id": ingredient_id, "rid_recipe": recipe_id, "rid": user.restaurant_id}).first()
+    if not row:
+        raise HTTPException(status_code=404, detail="Ingrediente no encontrado")
     db.commit()
     return {"id": row[0]}
 
