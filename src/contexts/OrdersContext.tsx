@@ -6,7 +6,7 @@ import { useAuth } from "./AuthContext";
 
 export type ItemStatus = "PENDIENTE" | "EN_PREPARACION" | "LISTO" | "ENTREGADO" | "SIN_STOCK" | "CANCELADO";
 export type TableStatus = "DISPONIBLE" | "ABIERTA" | "CON_PEDIDO" | "CUENTA_GENERADA" | "CERRADA";
-export type MenuCategory = "Entradas" | "Plato Fuerte" | "Postres" | "Bebidas";
+export type MenuCategory = string;
 
 export interface OrderItem {
   id: string;
