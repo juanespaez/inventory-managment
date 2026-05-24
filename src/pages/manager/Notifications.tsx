@@ -1,6 +1,8 @@
+import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Info, CheckCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -18,6 +20,7 @@ const typeConfig = {
 
 const Notifications = () => {
   const qc = useQueryClient();
+  const [confirmDelete, setConfirmDelete] = useState<NotificationRow | null>(null);
 
   const { data: notifications = [] } = useQuery<NotificationRow[]>({
     queryKey: ["notifications"],
@@ -87,7 +90,7 @@ const Notifications = () => {
                       Marcar como leída
                     </DropdownMenuItem>
                   )}
-                  <DropdownMenuItem onClick={() => remove.mutate(notif.id)} className="text-destructive">
+                  <DropdownMenuItem onClick={() => setConfirmDelete(notif)} className="text-destructive">
                     Eliminar
                   </DropdownMenuItem>
                 </DropdownMenuContent>
@@ -96,6 +99,25 @@ const Notifications = () => {
           })
         )}
       </div>
+      <AlertDialog open={!!confirmDelete} onOpenChange={(v) => !v && setConfirmDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Eliminar notificación?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Se eliminará <strong>{confirmDelete?.title}</strong>. Esta acción no se puede deshacer.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => { if (confirmDelete) remove.mutate(confirmDelete.id); setConfirmDelete(null); }}
+            >
+              Eliminar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };

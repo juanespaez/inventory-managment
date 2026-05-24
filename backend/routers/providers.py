@@ -3,10 +3,10 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from services.auth import CurrentUser
+from services.auth import CurrentUser, require_roles
 from services.db import get_db
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_roles("manager"))])
 
 
 class ProviderIn(BaseModel):
@@ -23,7 +23,7 @@ def list_providers(user: CurrentUser, db: Session = Depends(get_db)):
     rows = db.execute(text("""
         SELECT id::text, name, contact, email, address, category, status, created_at::text
         FROM providers
-        WHERE restaurant_id = :rid
+        WHERE restaurant_id = :rid AND status != 'inactive'
         ORDER BY name
     """), {"rid": user.restaurant_id}).mappings().all()
     return [dict(r) for r in rows]

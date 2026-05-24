@@ -19,6 +19,9 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     const text = await res.text();
     throw new Error(text);
   }
+  if (res.status === 204 || res.headers.get("content-length") === "0") {
+    return undefined as unknown as T;
+  }
   return res.json() as Promise<T>;
 }
 
@@ -113,17 +116,35 @@ export const api = {
 
   recipes: {
     list: () => request<RecipeRow[]>("/recipes"),
+    get: (id: string) => request<RecipeDetail>(`/recipes/${id}`),
     create: (data: RecipeIn) =>
       request<{ id: string }>("/recipes", { method: "POST", body: JSON.stringify(data) }),
     update: (id: string, data: RecipeIn) =>
       request<{ id: string }>(`/recipes/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
     delete: (id: string) =>
       request<void>(`/recipes/${id}`, { method: "DELETE" }),
+    addIngredient: (recipeId: string, data: { product_id: string; quantity: number }) =>
+      request<{ id: string }>(`/recipes/${recipeId}/ingredients`, {
+        method: "POST",
+        body: JSON.stringify(data),
+      }),
+    removeIngredient: (recipeId: string, ingredientId: string) =>
+      request<void>(`/recipes/${recipeId}/ingredients/${ingredientId}`, { method: "DELETE" }),
+    updateIngredient: (recipeId: string, ingredientId: string, quantity: number) =>
+      request<{ id: string }>(`/recipes/${recipeId}/ingredients/${ingredientId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ quantity }),
+      }),
   },
 
   inventory: {
     list: () => request<InventoryRow[]>("/inventory"),
     lots: () => request<LotRow[]>("/inventory/lots"),
+    create: (data: NewInventoryProductIn) =>
+      request<{ id: string; product_id: string }>("/inventory", {
+        method: "POST",
+        body: JSON.stringify(data),
+      }),
     updateLot: (id: string, data: { quantity_remaining: number; location?: string }) =>
       request<LotRow>(`/inventory/lots/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
     update: (id: string, quantity: number) =>
@@ -131,6 +152,13 @@ export const api = {
         method: "PATCH",
         body: JSON.stringify({ quantity }),
       }),
+    updateMinStock: (id: string, min_stock: number) =>
+      request<{ id: string; min_stock: number }>(`/inventory/${id}/min-stock`, {
+        method: "PATCH",
+        body: JSON.stringify({ min_stock }),
+      }),
+    delete: (id: string) =>
+      request<void>(`/inventory/${id}`, { method: "DELETE" }),
   },
 
   stats: {
@@ -192,14 +220,45 @@ export const api = {
   },
 
   recommend: {
-    shift: (req: { restaurant_id: string; shift: string; day_of_week: number }) =>
+    shift: (req: { shift: string; day_of_week: number }) =>
       request<ShiftRecommendationResponse>("/recommend/shift", { method: "POST", body: JSON.stringify(req) }),
-    reorder: (req: { restaurant_id: string; product_id: string }) =>
+    reorder: (req: { product_id: string }) =>
       request("/recommend/reorder", { method: "POST", body: JSON.stringify(req) }),
-    eod: (restaurantId: string) =>
-      request(`/recommend/eod?restaurant_id=${restaurantId}`),
+    eod: () => request(`/recommend/eod`),
+  },
+
+  audit: {
+    list: (params: { limit?: number; entity_type?: string } = {}) => {
+      const qs = new URLSearchParams();
+      if (params.limit != null) qs.set("limit", String(params.limit));
+      if (params.entity_type) qs.set("entity_type", params.entity_type);
+      const q = qs.toString();
+      return request<AuditEntry[]>(`/audit${q ? `?${q}` : ""}`);
+    },
+  },
+
+  categories: {
+    list: (entity_type?: string) => {
+      const q = entity_type ? `?entity_type=${entity_type}` : "";
+      return request<CategoryRow[]>(`/categories${q}`);
+    },
+    create: (data: { name: string; entity_type: string }) =>
+      request<CategoryRow>("/categories", { method: "POST", body: JSON.stringify(data) }),
+    delete: (id: string) =>
+      request<void>(`/categories/${id}`, { method: "DELETE" }),
   },
 };
+
+export interface AuditEntry {
+  id: string;
+  username: string;
+  user_role: string | null;
+  action: string;
+  entity_type: string;
+  entity_id: string | null;
+  label: string | null;
+  created_at: string;
+}
 
 // ── API response types ────────────────────────────────────────────────────────
 
@@ -275,6 +334,7 @@ export interface SaleRow {
 }
 
 export interface StockItem {
+  inventory_id: string;
   name: string;
   quantity: number;
   min_stock: number;
@@ -453,6 +513,33 @@ export interface RecipeIn {
   category?: string;
 }
 
+export interface RecipeIngredientDetail {
+  id: string;
+  product_id: string;
+  product_name: string;
+  quantity: number;
+}
+
+export interface RecipeDetail {
+  id: string;
+  name: string;
+  portions: number;
+  cost_per_plate: number;
+  category: string | null;
+  ingredients: RecipeIngredientDetail[];
+}
+
+export interface NewInventoryProductIn {
+  name: string;
+  subcategory?: string;
+  unit?: string;
+  initial_quantity?: number;
+  min_stock?: number;
+  inventory_type?: "consumable" | "tool" | "equipment";
+  provider_name?: string;
+  condition?: string;
+}
+
 export interface CostIn {
   label: string;
   amount: number;
@@ -485,4 +572,10 @@ export interface ShiftRecommendationResponse {
   shift: string;
   day_of_week: number;
   ingredients: { ingredient: string; qty_g: number }[];
+}
+
+export interface CategoryRow {
+  id: string;
+  name: string;
+  entity_type: string;
 }

@@ -4,10 +4,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { Plus, Search, Pencil, Trash2 } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api, ProductRow, ProductIn } from "@/lib/api";
+import CategoryCombobox from "@/components/CategoryCombobox";
 
 const statusColor = (s: string) => {
   if (s === "In Stock") return "bg-success/10 text-success border-success/20";
@@ -30,6 +32,7 @@ const Products = () => {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<ProductRow | null>(null);
   const [form, setForm] = useState<ProductIn>(EMPTY);
+  const [confirmDelete, setConfirmDelete] = useState<ProductRow | null>(null);
 
   const { data: products = [], isLoading } = useQuery<ProductRow[]>({
     queryKey: ["products"],
@@ -129,7 +132,7 @@ const Products = () => {
                       <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(p)}>
                         <Pencil className="h-3.5 w-3.5" />
                       </Button>
-                      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => deactivate.mutate(p.id)}>
+                      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => setConfirmDelete(p)}>
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
                     </div>
@@ -153,7 +156,12 @@ const Products = () => {
             </div>
             <div>
               <label className="text-sm font-medium">Categoría</label>
-              <Input className="mt-1" value={form.category ?? ""} onChange={(e) => setForm({ ...form, category: e.target.value })} />
+              <CategoryCombobox
+                entityType="product"
+                value={form.category ?? ""}
+                onChange={(v) => setForm({ ...form, category: v })}
+                className="mt-1 h-10 text-sm"
+              />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -184,6 +192,25 @@ const Products = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <AlertDialog open={!!confirmDelete} onOpenChange={(v) => !v && setConfirmDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Eliminar producto?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Se eliminará <strong>{confirmDelete?.name}</strong>. Esta acción no se puede deshacer.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => { if (confirmDelete) deactivate.mutate(confirmDelete.id); setConfirmDelete(null); }}
+            >
+              Eliminar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };

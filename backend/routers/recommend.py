@@ -3,13 +3,14 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from schemas.recommend import ReorderRequest, ReorderResponse, ShiftRequest, ShiftResponse, EodResponse
+from services.auth import CurrentUser, require_roles
 from services.db import get_db
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_roles("manager"))])
 
 
 @router.post("/reorder", response_model=ReorderResponse)
-def reorder(req: ReorderRequest, db: Session = Depends(get_db)):
+def reorder(req: ReorderRequest, user: CurrentUser, db: Session = Depends(get_db)):
     """Days of stock remaining + suggested order qty for a product."""
     row = db.execute(
         text("""
@@ -40,7 +41,7 @@ def reorder(req: ReorderRequest, db: Session = Depends(get_db)):
             WHERE i.product_id = :pid
               AND i.restaurant_id = :rid
         """),
-        {"rid": req.restaurant_id, "pid": req.product_id},
+        {"rid": user.restaurant_id, "pid": req.product_id},
     ).mappings().first()
 
     if not row:
@@ -59,7 +60,7 @@ def reorder(req: ReorderRequest, db: Session = Depends(get_db)):
 
 
 @router.post("/shift", response_model=ShiftResponse)
-def shift(req: ShiftRequest, db: Session = Depends(get_db)):
+def shift(req: ShiftRequest, user: CurrentUser, db: Session = Depends(get_db)):
     """Expected ingredient usage for the upcoming shift based on historical data."""
     rows = db.execute(
         text("""
@@ -79,7 +80,7 @@ def shift(req: ShiftRequest, db: Session = Depends(get_db)):
             ORDER BY avg_qty_per_day DESC
             LIMIT 15
         """),
-        {"rid": req.restaurant_id, "dow": req.day_of_week},
+        {"rid": user.restaurant_id, "dow": req.day_of_week},
     ).mappings().all()
 
     return ShiftResponse(
@@ -90,8 +91,9 @@ def shift(req: ShiftRequest, db: Session = Depends(get_db)):
 
 
 @router.get("/eod", response_model=EodResponse)
-def eod(restaurant_id: str, db: Session = Depends(get_db)):
+def eod(user: CurrentUser, db: Session = Depends(get_db)):
     """End-of-day summary: what sold, what's low, what to order tomorrow."""
+    restaurant_id = user.restaurant_id
     sold = db.execute(
         text("""
             SELECT m.name, SUM(oi.qty) AS total

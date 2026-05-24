@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
   useOrders,
@@ -20,8 +20,29 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { ArrowLeft, ShoppingCart, Receipt, CheckCircle, X, Search } from "lucide-react";
+import { ArrowLeft, ShoppingCart, Receipt, CheckCircle, X, Search, Users, Minus, Plus } from "lucide-react";
 import MenuItemCard from "./MenuItemCard";
+
+// ── Seats (Recomendación #13) ─────────────────────────────────────────────
+// Stored client-side per table — no schema change. Seat assignment is folded
+// into the picky_note when the order is confirmed, so the chef can see it.
+const SEATS_KEY = (tableId: string) => `restaurant_table_seats_${tableId}`;
+const SEAT_ASSIGN_KEY = (tableId: string) => `restaurant_seat_assign_${tableId}`;
+
+const loadSeats = (tableId: string): number => {
+  try {
+    const v = localStorage.getItem(SEATS_KEY(tableId));
+    const n = v ? parseInt(v, 10) : 0;
+    return Number.isFinite(n) && n > 0 && n <= 12 ? n : 0;
+  } catch { return 0; }
+};
+
+const loadAssignments = (tableId: string): Record<string, number> => {
+  try {
+    const v = localStorage.getItem(SEAT_ASSIGN_KEY(tableId));
+    return v ? JSON.parse(v) : {};
+  } catch { return {}; }
+};
 
 // ── Category card config ───────────────────────────────────────────────────
 
@@ -93,6 +114,32 @@ export default function TableDetail() {
     setPendingCartItem,
   } = useOrders();
 
+  // Seats — recommendation feature
+  const [seatCount, setSeatCount] = useState<number>(() => tableId ? loadSeats(tableId) : 0);
+  const [seatAssignments, setSeatAssignments] = useState<Record<string, number>>(
+    () => tableId ? loadAssignments(tableId) : {}
+  );
+
+  useEffect(() => {
+    if (!tableId) return;
+    if (seatCount > 0) localStorage.setItem(SEATS_KEY(tableId), String(seatCount));
+    else localStorage.removeItem(SEATS_KEY(tableId));
+  }, [seatCount, tableId]);
+
+  useEffect(() => {
+    if (!tableId) return;
+    localStorage.setItem(SEAT_ASSIGN_KEY(tableId), JSON.stringify(seatAssignments));
+  }, [seatAssignments, tableId]);
+
+  const assignSeat = (recipeId: string, seat: number | null) => {
+    setSeatAssignments((prev) => {
+      const next = { ...prev };
+      if (seat === null) delete next[recipeId];
+      else next[recipeId] = seat;
+      return next;
+    });
+  };
+
   const table = tables.find((t) => t.id === tableId);
   if (!table) return <p className="text-muted-foreground">Mesa no encontrada.</p>;
 
@@ -126,7 +173,25 @@ export default function TableDetail() {
 
   const handleCloseTable = () => {
     closeTable(table.id);
+    setSeatCount(0);
+    setSeatAssignments({});
     navigate("/waiter");
+  };
+
+  // Confirm the cart, folding seat info into picky_note so the kitchen sees it.
+  const handleConfirmCart = () => {
+    Object.entries(pendingCart).forEach(([id, entry]) => {
+      const seat = seatAssignments[id];
+      if (!seat) return;
+      const existing = entry.pickyNote ?? "";
+      // Avoid double-stamping when re-confirming
+      if (existing.includes(`Silla ${seat}`)) return;
+      const tag = `Silla ${seat}`;
+      const merged = existing ? `${tag} · ${existing}` : tag;
+      setPendingCartItem(id, { pickyNote: merged });
+    });
+    setSeatAssignments({});
+    confirmPendingOrder(table.id);
   };
 
   return (
@@ -162,6 +227,64 @@ export default function TableDetail() {
         table.status === "CON_PEDIDO" ||
         table.status === "CUENTA_GENERADA") && (
         <>
+          {/* Comensales — visual seats around the table */}
+          <section className="rounded-xl border border-border bg-card p-3 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Users className="w-4 h-4 text-muted-foreground" />
+                <h2 className="text-sm font-semibold">Comensales</h2>
+              </div>
+              <div className="flex items-center gap-1">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="h-7 w-7"
+                  disabled={seatCount <= 0}
+                  onClick={() => setSeatCount((n) => Math.max(0, n - 1))}
+                  aria-label="Quitar silla"
+                >
+                  <Minus className="w-3 h-3" />
+                </Button>
+                <span className="w-7 text-center text-sm font-bold tabular-nums">{seatCount}</span>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="h-7 w-7"
+                  disabled={seatCount >= 12}
+                  onClick={() => setSeatCount((n) => Math.min(12, n + 1))}
+                  aria-label="Agregar silla"
+                >
+                  <Plus className="w-3 h-3" />
+                </Button>
+              </div>
+            </div>
+            {seatCount > 0 && (
+              <div className="flex flex-wrap gap-2 justify-center">
+                {Array.from({ length: seatCount }).map((_, idx) => {
+                  const seatNumber = idx + 1;
+                  const itemsHere = Object.entries(seatAssignments).filter(([, s]) => s === seatNumber).length;
+                  return (
+                    <div
+                      key={seatNumber}
+                      className={`flex flex-col items-center justify-center w-14 h-14 rounded-full border-2 ${
+                        itemsHere > 0 ? "border-primary bg-primary/10" : "border-muted bg-muted/30"
+                      }`}
+                      title={`Silla ${seatNumber}`}
+                    >
+                      <span className="text-sm font-bold">{seatNumber}</span>
+                      {itemsHere > 0 && (
+                        <span className="text-[10px] text-primary font-medium">{itemsHere} ítem{itemsHere !== 1 ? "s" : ""}</span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            {seatCount === 0 && (
+              <p className="text-xs text-muted-foreground text-center">Indica cuántos comensales hay para asignar platos por silla.</p>
+            )}
+          </section>
+
           {/* Search bar */}
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
@@ -267,9 +390,40 @@ export default function TableDetail() {
                 </span>
                 <span className="font-bold">${cartTotal.toLocaleString("es-CO")}</span>
               </div>
+
+              {/* Per-item seat assignment (only when seats are set up) */}
+              {seatCount > 0 && (
+                <div className="space-y-1.5 border border-dashed border-border rounded-lg p-2">
+                  <p className="text-xs font-medium text-muted-foreground">Asignar a silla</p>
+                  {Object.entries(pendingCart).filter(([, v]) => v.qty > 0).map(([id]) => {
+                    const item = menu.find((m) => m.id === id);
+                    if (!item) return null;
+                    const assigned = seatAssignments[id] ?? 0;
+                    return (
+                      <div key={id} className="flex items-center justify-between gap-2 text-xs">
+                        <span className="truncate flex-1">{item.name}</span>
+                        <select
+                          className="h-7 rounded-md border border-input bg-background px-1.5 text-xs"
+                          value={assigned}
+                          onChange={(e) => {
+                            const v = parseInt(e.target.value, 10);
+                            assignSeat(id, v > 0 ? v : null);
+                          }}
+                        >
+                          <option value={0}>—</option>
+                          {Array.from({ length: seatCount }).map((_, i) => (
+                            <option key={i + 1} value={i + 1}>Silla {i + 1}</option>
+                          ))}
+                        </select>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
               <Button
                 className="w-full"
-                onClick={() => confirmPendingOrder(table.id)}
+                onClick={handleConfirmCart}
               >
                 Confirmar pedido
               </Button>

@@ -2,7 +2,6 @@ from pydantic import BaseModel
 
 
 class ReorderRequest(BaseModel):
-    restaurant_id: str
     product_id: str
 
 
@@ -16,7 +15,6 @@ class ReorderResponse(BaseModel):
 
 
 class ShiftRequest(BaseModel):
-    restaurant_id: str
     shift: str          # "mañana" | "tarde" | "noche"
     day_of_week: int    # 0=Monday … 6=Sunday (Python weekday)
 

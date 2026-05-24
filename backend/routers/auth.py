@@ -23,7 +23,6 @@ class LoginResponse(BaseModel):
 
 @router.post("/login", response_model=LoginResponse)
 def login(req: LoginRequest, db: Session = Depends(get_db)):
-    print(f"LOGIN ATTEMPT: username={repr(req.username)} password={repr(req.password)}")
     user = authenticate(req.username, req.password, db)
     if not user:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Credenciales incorrectas")

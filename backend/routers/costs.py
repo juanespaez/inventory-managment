@@ -3,10 +3,11 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from services.auth import CurrentUser
+from services.auth import CurrentUser, require_roles
+from services.audit import log as audit_log
 from services.db import get_db
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_roles("manager"))])
 
 
 class CostIn(BaseModel):
@@ -64,7 +65,13 @@ def create_cost(body: CostIn, user: CurrentUser, db: Session = Depends(get_db)):
 
 @router.delete("/{cost_id}", status_code=204)
 def delete_cost(cost_id: str, user: CurrentUser, db: Session = Depends(get_db)):
+    label_row = db.execute(text("""
+        SELECT label FROM cost_records WHERE id = :id AND restaurant_id = :rid
+    """), {"id": cost_id, "rid": user.restaurant_id}).first()
+    label = label_row[0] if label_row else cost_id
+
     db.execute(text("""
         DELETE FROM cost_records WHERE id = :id AND restaurant_id = :rid
     """), {"id": cost_id, "rid": user.restaurant_id})
     db.commit()
+    audit_log(db, user, action="DELETE", entity_type="cost", entity_id=cost_id, label=label)

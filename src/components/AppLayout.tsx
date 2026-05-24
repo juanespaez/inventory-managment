@@ -32,24 +32,28 @@ import {
   Upload,
   Flame,
   ClipboardList,
+  ShieldCheck,
+  Settings2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Outlet } from "react-router-dom";
 
 const managerNavItems = [
-  { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
-  { title: "Recipes", url: "/recipes", icon: ChefHat },
-  { title: "Costs", url: "/costs", icon: DollarSign },
-  { title: "Products", url: "/products", icon: Package },
-  { title: "Notifications", url: "/notifications", icon: Bell },
-  { title: "Inventory", url: "/inventory", icon: Warehouse },
-  { title: "Providers", url: "/providers", icon: Truck },
+  { title: "Panel", url: "/dashboard", icon: LayoutDashboard },
+  { title: "Recetas", url: "/recipes", icon: ChefHat },
+  { title: "Costos", url: "/costs", icon: DollarSign },
+  { title: "Productos", url: "/products", icon: Package },
+  { title: "Notificaciones", url: "/notifications", icon: Bell },
+  { title: "Inventario", url: "/inventory", icon: Warehouse },
+  { title: "Proveedores", url: "/providers", icon: Truck },
   { title: "Stock", url: "/stock", icon: BarChart3 },
-  { title: "Plate Calculator", url: "/plate-calculator", icon: Calculator },
-  { title: "Sales", url: "/sales", icon: ShoppingCart },
-  { title: "Providers History", url: "/purchase-history", icon: History },
-  { title: "Statistics", url: "/statistics", icon: BarChart2 },
-  { title: "Upload Data", url: "/data-upload", icon: Upload },
+  { title: "Calculadora", url: "/plate-calculator", icon: Calculator },
+  { title: "Ventas", url: "/sales", icon: ShoppingCart },
+  { title: "Historial compras", url: "/purchase-history", icon: History },
+  { title: "Estadísticas", url: "/statistics", icon: BarChart2 },
+  { title: "Importar datos", url: "/data-upload", icon: Upload },
+  { title: "Reglas de negocio", url: "/business-rules", icon: Settings2 },
+  { title: "Auditoría", url: "/audit-log", icon: ShieldCheck },
   { title: "Cocina", url: "/chef", icon: Flame },
   { title: "Pedidos", url: "/waiter", icon: ClipboardList },
 ];
@@ -97,7 +101,7 @@ function AppSidebarContent() {
       <SidebarContent>
         <SidebarGroup>
           <SidebarGroupLabel className="text-sidebar-foreground/40 text-xs uppercase tracking-wider">
-            {!collapsed && "Menu"}
+            {!collapsed && "Menú"}
           </SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
@@ -128,7 +132,7 @@ function AppSidebarContent() {
           className="w-full justify-start text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-accent"
         >
           <LogOut className="w-4 h-4 mr-2" />
-          {!collapsed && "Sign Out"}
+          {!collapsed && "Cerrar sesión"}
         </Button>
       </div>
     </Sidebar>

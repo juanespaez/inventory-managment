@@ -1,10 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
 import { Package, ShoppingCart, Bell, Warehouse, TrendingUp } from "lucide-react";
 import { api, DashboardStats, ActivityItem } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 
 const Dashboard = () => {
   const { user } = useAuth();
+  const navigate = useNavigate();
 
   const { data: stats, isLoading: loadingStats } = useQuery<DashboardStats>({
     queryKey: ["dashboard-stats"],
@@ -17,10 +19,10 @@ const Dashboard = () => {
   });
 
   const cards = [
-    { label: "Ventas de hoy", value: stats ? `$${stats.today_revenue.toLocaleString("es-CO")}` : "—", icon: ShoppingCart },
-    { label: "Productos totales", value: stats ? stats.total_products.toString() : "—", icon: Package },
-    { label: "Stock bajo", value: stats ? stats.low_stock_count.toString() : "—", icon: Warehouse },
-    { label: "Pedidos pendientes", value: stats ? stats.pending_orders.toString() : "—", icon: Bell },
+    { label: "Ventas de hoy", value: stats ? `$${stats.today_revenue.toLocaleString("es-CO")}` : "—", icon: ShoppingCart, to: "/sales" },
+    { label: "Productos totales", value: stats ? stats.total_products.toString() : "—", icon: Package, to: "/products" },
+    { label: "Stock bajo", value: stats ? stats.low_stock_count.toString() : "—", icon: Warehouse, to: "/inventory" },
+    { label: "Pedidos pendientes", value: stats ? stats.pending_orders.toString() : "—", icon: Bell, to: "/notifications" },
   ];
 
   return (
@@ -32,7 +34,12 @@ const Dashboard = () => {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {cards.map((stat) => (
-          <div key={stat.label} className="stat-card">
+          <button
+            key={stat.label}
+            type="button"
+            onClick={() => navigate(stat.to)}
+            className="stat-card text-left w-full hover:shadow-md hover:border-primary/40 transition-all cursor-pointer"
+          >
             <div className="flex items-start justify-between">
               <div>
                 <p className="text-sm text-muted-foreground">{stat.label}</p>
@@ -44,7 +51,7 @@ const Dashboard = () => {
                 <stat.icon className="w-5 h-5 text-primary" />
               </div>
             </div>
-          </div>
+          </button>
         ))}
       </div>
 

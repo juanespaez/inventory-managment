@@ -59,6 +59,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const logout = () => {
     localStorage.removeItem("api_token");
     localStorage.removeItem("restaurant_user");
+    localStorage.removeItem("restaurant_pending_cart");
     setUser(null);
   };
 
