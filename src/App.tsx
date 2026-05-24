@@ -21,6 +21,7 @@ import PurchaseHistory from "./pages/manager/PurchaseHistory";
 import Statistics from "./pages/manager/Statistics";
 import DataUpload from "./pages/manager/DataUpload";
 import AuditLog from "./pages/manager/AuditLog";
+import BusinessRules from "./pages/manager/BusinessRules";
 import Chef from "./pages/chef/Chef";
 import Waiter from "./pages/waiter/Waiter";
 import TableDetail from "./pages/waiter/TableDetail";
@@ -71,6 +72,7 @@ const App = () => (
                 <Route path="/statistics" element={<Statistics />} />
                 <Route path="/data-upload" element={<DataUpload />} />
                 <Route path="/audit-log" element={<AuditLog />} />
+                <Route path="/business-rules" element={<BusinessRules />} />
                 <Route path="/chef" element={<Chef />} />
                 <Route path="/waiter" element={<Waiter />} />
                 <Route path="/waiter/table/:tableId" element={<TableDetail />} />

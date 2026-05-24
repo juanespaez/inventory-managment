@@ -17,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/hooks/use-toast";
 import { DollarSign, Plus, Trash2 } from "lucide-react";
 import { api, CostCategoryRow, CostRecentRow, CostIn } from "@/lib/api";
+import CategoryCombobox from "@/components/CategoryCombobox";
 
 type CostType = "Directo" | "Indirecto";
 
@@ -223,9 +224,12 @@ const Costs = () => {
             </div>
             <div>
               <label className="text-sm font-medium">Categoría *</label>
-              <Input className="mt-1" placeholder="Ej: Insumos, Servicios, Nómina..."
+              <CategoryCombobox
+                entityType="cost"
                 value={form.category}
-                onChange={(e) => setForm({ ...form, category: e.target.value })} />
+                onChange={(v) => setForm({ ...form, category: v })}
+                className="mt-1 h-10 text-sm"
+              />
             </div>
           </div>
           <DialogFooter>

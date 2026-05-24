@@ -130,6 +130,11 @@ export const api = {
       }),
     removeIngredient: (recipeId: string, ingredientId: string) =>
       request<void>(`/recipes/${recipeId}/ingredients/${ingredientId}`, { method: "DELETE" }),
+    updateIngredient: (recipeId: string, ingredientId: string, quantity: number) =>
+      request<{ id: string }>(`/recipes/${recipeId}/ingredients/${ingredientId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ quantity }),
+      }),
   },
 
   inventory: {
@@ -230,6 +235,17 @@ export const api = {
       const q = qs.toString();
       return request<AuditEntry[]>(`/audit${q ? `?${q}` : ""}`);
     },
+  },
+
+  categories: {
+    list: (entity_type?: string) => {
+      const q = entity_type ? `?entity_type=${entity_type}` : "";
+      return request<CategoryRow[]>(`/categories${q}`);
+    },
+    create: (data: { name: string; entity_type: string }) =>
+      request<CategoryRow>("/categories", { method: "POST", body: JSON.stringify(data) }),
+    delete: (id: string) =>
+      request<void>(`/categories/${id}`, { method: "DELETE" }),
   },
 };
 
@@ -556,4 +572,10 @@ export interface ShiftRecommendationResponse {
   shift: string;
   day_of_week: number;
   ingredients: { ingredient: string; qty_g: number }[];
+}
+
+export interface CategoryRow {
+  id: string;
+  name: string;
+  entity_type: string;
 }

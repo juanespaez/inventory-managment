@@ -33,6 +33,7 @@ import {
   Flame,
   ClipboardList,
   ShieldCheck,
+  Settings2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Outlet } from "react-router-dom";
@@ -51,6 +52,7 @@ const managerNavItems = [
   { title: "Providers History", url: "/purchase-history", icon: History },
   { title: "Statistics", url: "/statistics", icon: BarChart2 },
   { title: "Upload Data", url: "/data-upload", icon: Upload },
+  { title: "Reglas de negocio", url: "/business-rules", icon: Settings2 },
   { title: "Auditoría", url: "/audit-log", icon: ShieldCheck },
   { title: "Cocina", url: "/chef", icon: Flame },
   { title: "Pedidos", url: "/waiter", icon: ClipboardList },
