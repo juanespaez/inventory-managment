@@ -208,9 +208,45 @@ export default function TableDetail() {
 
       {/* DISPONIBLE — open table */}
       {table.status === "DISPONIBLE" && (
-        <div className="py-8 flex flex-col items-center gap-4">
+        <div className="py-8 flex flex-col items-center gap-6">
           <p className="text-muted-foreground text-sm">Mesa libre</p>
-          <Button className="w-full max-w-xs" onClick={() => openTable(table.id)}>
+
+          {/* People picker */}
+          <div className="flex flex-col items-center gap-3">
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Users className="w-4 h-4" />
+              <span>¿Cuántas personas?</span>
+            </div>
+            <div className="flex items-center gap-4">
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-10 w-10"
+                disabled={seatCount <= 1}
+                onClick={() => setSeatCount((n) => Math.max(1, n - 1))}
+              >
+                <Minus className="w-4 h-4" />
+              </Button>
+              <span className="w-10 text-center text-2xl font-bold tabular-nums">{seatCount || 1}</span>
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-10 w-10"
+                disabled={seatCount >= 12}
+                onClick={() => setSeatCount((n) => Math.min(12, (n || 1) + 1))}
+              >
+                <Plus className="w-4 h-4" />
+              </Button>
+            </div>
+          </div>
+
+          <Button
+            className="w-full max-w-xs"
+            onClick={() => {
+              if (seatCount === 0) setSeatCount(1);
+              openTable(table.id);
+            }}
+          >
             Abrir mesa
           </Button>
         </div>
