@@ -253,33 +253,51 @@ export default function MenuItemDetail() {
 
           {/* Picky eater form */}
           {showPickyForm && (
-            <Input
-              placeholder="Ej: sin tomate, sin cebolla, sin picante…"
-              className="h-9 text-sm"
-              value={entry.pickyNote ?? ""}
-              onChange={(e) =>
-                setPendingCartItem(item.id, {
-                  pickyNote: e.target.value || undefined,
-                })
-              }
-            />
+            <div className="flex gap-2">
+              <Input
+                autoFocus
+                placeholder="Ej: sin tomate, sin cebolla, sin picante…"
+                className="h-9 text-sm"
+                value={entry.pickyNote ?? ""}
+                onChange={(e) =>
+                  setPendingCartItem(item.id, { pickyNote: e.target.value || undefined })
+                }
+              />
+              <Button size="sm" className="h-9 shrink-0" onClick={() => setShowPickyForm(false)}>
+                Listo ✓
+              </Button>
+            </div>
+          )}
+          {!showPickyForm && entry.pickyNote && (
+            <p className="text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded-lg px-3 py-1.5">
+              📝 {entry.pickyNote}
+            </p>
           )}
 
           {/* Allergy form */}
           {showAllergyForm && (
-            <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2">
-              <ShieldAlert className="w-4 h-4 text-red-500 shrink-0" />
-              <Input
-                placeholder="Ej: alérgico al queso, sin lácteos…"
-                className="h-8 text-sm border-0 bg-transparent p-0 focus-visible:ring-0 text-red-700 placeholder:text-red-300"
-                value={entry.allergyNote ?? ""}
-                onChange={(e) =>
-                  setPendingCartItem(item.id, {
-                    allergyNote: e.target.value || undefined,
-                  })
-                }
-              />
+            <div className="space-y-2">
+              <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2">
+                <ShieldAlert className="w-4 h-4 text-red-500 shrink-0" />
+                <Input
+                  autoFocus
+                  placeholder="Ej: alérgico al queso, sin lácteos…"
+                  className="h-8 text-sm border-0 bg-transparent p-0 focus-visible:ring-0 text-red-700 placeholder:text-red-300"
+                  value={entry.allergyNote ?? ""}
+                  onChange={(e) =>
+                    setPendingCartItem(item.id, { allergyNote: e.target.value || undefined })
+                  }
+                />
+              </div>
+              <Button size="sm" className="h-9 w-full bg-red-500 hover:bg-red-600 text-white" onClick={() => setShowAllergyForm(false)}>
+                Listo ✓
+              </Button>
             </div>
+          )}
+          {!showAllergyForm && entry.allergyNote && (
+            <p className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-1.5">
+              ⚠️ {entry.allergyNote}
+            </p>
           )}
         </div>
       </div>

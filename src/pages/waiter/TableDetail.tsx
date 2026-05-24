@@ -46,37 +46,36 @@ const loadAssignments = (tableId: string): Record<string, number> => {
 
 // ── Category card config ───────────────────────────────────────────────────
 
-const CATEGORIES: {
-  name: MenuCategory;
-  emoji: string;
-  gradient: string;
-  description: string;
-}[] = [
-  {
-    name: "Entradas",
-    emoji: "🫓",
-    gradient: "from-amber-400 to-orange-500",
-    description: "Arepas, empanadas, patacones",
-  },
-  {
-    name: "Plato Fuerte",
-    emoji: "🍽️",
-    gradient: "from-emerald-400 to-teal-600",
-    description: "Bandeja, sancocho, ajiaco",
-  },
-  {
-    name: "Postres",
-    emoji: "🍮",
-    gradient: "from-rose-400 to-pink-600",
-    description: "Flan, brownie, arroz con leche",
-  },
-  {
-    name: "Bebidas",
-    emoji: "🥤",
-    gradient: "from-sky-400 to-blue-600",
-    description: "Jugos, agua, gaseosas",
-  },
+const CATEGORY_GRADIENTS = [
+  "from-amber-400 to-orange-500",
+  "from-emerald-400 to-teal-600",
+  "from-rose-400 to-pink-600",
+  "from-sky-400 to-blue-600",
+  "from-violet-400 to-purple-600",
+  "from-lime-400 to-green-600",
+  "from-fuchsia-400 to-pink-600",
+  "from-cyan-400 to-blue-500",
 ];
+
+const CATEGORY_EMOJIS: Record<string, string> = {
+  entradas:      "🫓",
+  bebidas:       "🥤",
+  postres:       "🍮",
+  carnes:        "🥩",
+  pollos:        "🍗",
+  pescados:      "🐟",
+  ensalada:      "🥗",
+  extras:        "➕",
+  "plato fuerte":"🍽️",
+  "platos típicos":"🍲",
+  "menú infantil":"🧒",
+};
+
+const getCategoryEmoji = (name: string) =>
+  CATEGORY_EMOJIS[name.toLowerCase()] ?? "🍴";
+
+const getCategoryGradient = (index: number) =>
+  CATEGORY_GRADIENTS[index % CATEGORY_GRADIENTS.length];
 
 const TABLE_STATUS: Record<TableStatus, { label: string; color: string }> = {
   DISPONIBLE:      { label: "Disponible",     color: "bg-green-100 text-green-800" },
@@ -209,9 +208,45 @@ export default function TableDetail() {
 
       {/* DISPONIBLE — open table */}
       {table.status === "DISPONIBLE" && (
-        <div className="py-8 flex flex-col items-center gap-4">
+        <div className="py-8 flex flex-col items-center gap-6">
           <p className="text-muted-foreground text-sm">Mesa libre</p>
-          <Button className="w-full max-w-xs" onClick={() => openTable(table.id)}>
+
+          {/* People picker */}
+          <div className="flex flex-col items-center gap-3">
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Users className="w-4 h-4" />
+              <span>¿Cuántas personas?</span>
+            </div>
+            <div className="flex items-center gap-4">
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-10 w-10"
+                disabled={seatCount <= 1}
+                onClick={() => setSeatCount((n) => Math.max(1, n - 1))}
+              >
+                <Minus className="w-4 h-4" />
+              </Button>
+              <span className="w-10 text-center text-2xl font-bold tabular-nums">{seatCount || 1}</span>
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-10 w-10"
+                disabled={seatCount >= 12}
+                onClick={() => setSeatCount((n) => Math.min(12, (n || 1) + 1))}
+              >
+                <Plus className="w-4 h-4" />
+              </Button>
+            </div>
+          </div>
+
+          <Button
+            className="w-full max-w-xs"
+            onClick={() => {
+              if (seatCount === 0) setSeatCount(1);
+              openTable(table.id);
+            }}
+          >
             Abrir mesa
           </Button>
         </div>
@@ -327,36 +362,30 @@ export default function TableDetail() {
               Agregar al pedido
             </h2>
             <div className="grid grid-cols-2 gap-3">
-              {CATEGORIES.map((cat) => {
+              {[...new Set(menu.map((m) => m.category))].map((catName, idx) => {
                 const itemsInCart = Object.entries(pendingCart)
                   .filter(([id, v]) => {
                     const menuItem = menu.find((m) => m.id === id);
-                    return menuItem?.category === cat.name && v.qty > 0;
+                    return menuItem?.category === catName && v.qty > 0;
                   })
                   .reduce((sum, [, v]) => sum + v.qty, 0);
 
                 return (
                   <button
-                    key={cat.name}
+                    key={catName}
                     onClick={() =>
-                      navigate(`/waiter/table/${table.id}/menu/${encodeURIComponent(cat.name)}`)
+                      navigate(`/waiter/table/${table.id}/menu/${encodeURIComponent(catName)}`)
                     }
-                    className={`relative flex flex-col items-center justify-center gap-3 rounded-2xl bg-gradient-to-br ${cat.gradient} min-h-[270px] p-5 text-white shadow-md hover:shadow-xl hover:scale-[1.02] active:scale-[0.98] transition-all select-none cursor-pointer`}
+                    className={`relative flex flex-col items-center justify-center gap-3 rounded-2xl bg-gradient-to-br ${getCategoryGradient(idx)} min-h-[270px] p-5 text-white shadow-md hover:shadow-xl hover:scale-[1.02] active:scale-[0.98] transition-all select-none cursor-pointer`}
                   >
-                    {/* Cart badge */}
                     {itemsInCart > 0 && (
                       <span className="absolute top-3 right-3 bg-white text-gray-900 text-xs font-bold px-2 py-0.5 rounded-full shadow">
                         {itemsInCart}
                       </span>
                     )}
-
-                    {/* Emoji */}
-                    <span className="text-6xl drop-shadow-sm leading-none">{cat.emoji}</span>
-
-                    {/* Name */}
+                    <span className="text-6xl drop-shadow-sm leading-none">{getCategoryEmoji(catName)}</span>
                     <div className="text-center">
-                      <p className="font-bold text-lg leading-tight drop-shadow-sm">{cat.name}</p>
-                      <p className="text-xs text-white/75 mt-0.5 leading-snug">{cat.description}</p>
+                      <p className="font-bold text-lg leading-tight drop-shadow-sm">{catName}</p>
                     </div>
                   </button>
                 );

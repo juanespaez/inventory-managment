@@ -1,16 +1,23 @@
 import { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { useOrders, MenuCategory } from "@/contexts/OrdersContext";
+import { useOrders } from "@/contexts/OrdersContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ArrowLeft, Search, ShoppingCart } from "lucide-react";
 import MenuItemCard from "./MenuItemCard";
 
-const CATEGORY_GRADIENT: Record<MenuCategory, string> = {
-  "Entradas":     "from-amber-400 to-orange-500",
-  "Plato Fuerte": "from-emerald-400 to-teal-600",
-  "Postres":      "from-rose-400 to-pink-600",
-  "Bebidas":      "from-sky-400 to-blue-600",
+const CATEGORY_GRADIENT: Record<string, string> = {
+  "entradas":       "from-amber-400 to-orange-500",
+  "plato fuerte":   "from-emerald-400 to-teal-600",
+  "postres":        "from-rose-400 to-pink-600",
+  "bebidas":        "from-sky-400 to-blue-600",
+  "carnes":         "from-red-400 to-rose-600",
+  "pollos":         "from-yellow-400 to-orange-500",
+  "pescados":       "from-cyan-400 to-blue-500",
+  "ensalada":       "from-lime-400 to-green-600",
+  "extras":         "from-violet-400 to-purple-600",
+  "platos típicos": "from-emerald-400 to-teal-600",
+  "menú infantil":  "from-fuchsia-400 to-pink-600",
 };
 
 export default function CategoryMenu() {
@@ -20,8 +27,8 @@ export default function CategoryMenu() {
 
   const [search, setSearch] = useState("");
 
-  const categoryName = decodeURIComponent(category ?? "") as MenuCategory;
-  const gradient = CATEGORY_GRADIENT[categoryName] ?? "from-gray-400 to-gray-600";
+  const categoryName = decodeURIComponent(category ?? "");
+  const gradient = CATEGORY_GRADIENT[categoryName.toLowerCase()] ?? "from-gray-400 to-gray-600";
 
   const searchTerm = search.toLowerCase().trim();
 
