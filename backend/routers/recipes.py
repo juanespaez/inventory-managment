@@ -4,6 +4,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from services.auth import CurrentUser, require_roles
+from services.audit import log as audit_log
 from services.db import get_db
 
 router = APIRouter(dependencies=[Depends(require_roles("manager"))])
@@ -14,6 +15,11 @@ class RecipeIn(BaseModel):
     portions: int = 1
     cost_per_plate: float = 0
     category: str | None = None
+
+
+class RecipeIngredientIn(BaseModel):
+    product_id: str
+    quantity: float  # grams (or unit) — UI uses grams
 
 
 def _resolve_category(db: Session, restaurant_id: str, name: str | None) -> str | None:
@@ -114,7 +120,88 @@ def update_recipe(recipe_id: str, body: RecipeIn, user: CurrentUser, db: Session
 
 @router.delete("/{recipe_id}", status_code=204)
 def delete_recipe(recipe_id: str, user: CurrentUser, db: Session = Depends(get_db)):
+    label_row = db.execute(text("""
+        SELECT name FROM recipes WHERE id = :id AND restaurant_id = :rid
+    """), {"id": recipe_id, "rid": user.restaurant_id}).first()
+    label = label_row[0] if label_row else recipe_id
+
+    # Drop ingredients first so the FK doesn't block the recipe delete
+    db.execute(text("""
+        DELETE FROM recipe_ingredients
+        WHERE recipe_id = :id AND restaurant_id = :rid
+    """), {"id": recipe_id, "rid": user.restaurant_id})
     db.execute(text("""
         DELETE FROM recipes WHERE id = :id AND restaurant_id = :rid
     """), {"id": recipe_id, "rid": user.restaurant_id})
     db.commit()
+    audit_log(db, user, action="DELETE", entity_type="recipe", entity_id=recipe_id, label=label)
+
+
+@router.get("/{recipe_id}")
+def get_recipe(recipe_id: str, user: CurrentUser, db: Session = Depends(get_db)):
+    head = db.execute(text("""
+        SELECT
+            r.id::text,
+            r.name,
+            r.portions,
+            COALESCE(r.cost_per_plate, 0) AS cost_per_plate,
+            rc.name AS category
+        FROM recipes r
+        LEFT JOIN restaurant_categories rc ON rc.id = r.category_id
+        WHERE r.id = :id AND r.restaurant_id = :rid
+    """), {"id": recipe_id, "rid": user.restaurant_id}).mappings().first()
+    if not head:
+        raise HTTPException(status_code=404, detail="Receta no encontrada")
+
+    ingredients = db.execute(text("""
+        SELECT
+            ri.id::text,
+            ri.product_id::text,
+            p.name AS product_name,
+            ri.quantity
+        FROM recipe_ingredients ri
+        JOIN products p ON p.id = ri.product_id
+        WHERE ri.recipe_id = :id AND ri.restaurant_id = :rid
+        ORDER BY p.name
+    """), {"id": recipe_id, "rid": user.restaurant_id}).mappings().all()
+
+    return {**dict(head), "ingredients": [dict(r) for r in ingredients]}
+
+
+@router.post("/{recipe_id}/ingredients", status_code=201)
+def add_ingredient(recipe_id: str, body: RecipeIngredientIn, user: CurrentUser, db: Session = Depends(get_db)):
+    # Verify recipe ownership
+    owns = db.execute(text("""
+        SELECT 1 FROM recipes WHERE id = :id AND restaurant_id = :rid
+    """), {"id": recipe_id, "rid": user.restaurant_id}).first()
+    if not owns:
+        raise HTTPException(status_code=404, detail="Receta no encontrada")
+
+    row = db.execute(text("""
+        INSERT INTO recipe_ingredients (restaurant_id, recipe_id, product_id, quantity)
+        VALUES (:rid, :recipe, :prod, :qty)
+        RETURNING id::text
+    """), {
+        "rid": user.restaurant_id, "recipe": recipe_id,
+        "prod": body.product_id, "qty": body.quantity,
+    }).first()
+    db.commit()
+    return {"id": row[0]}
+
+
+@router.delete("/{recipe_id}/ingredients/{ingredient_id}", status_code=204)
+def remove_ingredient(recipe_id: str, ingredient_id: str, user: CurrentUser, db: Session = Depends(get_db)):
+    label_row = db.execute(text("""
+        SELECT p.name
+        FROM recipe_ingredients ri
+        JOIN products p ON p.id = ri.product_id
+        WHERE ri.id = :id AND ri.restaurant_id = :rid
+    """), {"id": ingredient_id, "rid": user.restaurant_id}).first()
+    label = f"Ingrediente: {label_row[0]}" if label_row else ingredient_id
+
+    db.execute(text("""
+        DELETE FROM recipe_ingredients
+        WHERE id = :id AND recipe_id = :rid_recipe AND restaurant_id = :rid
+    """), {"id": ingredient_id, "rid_recipe": recipe_id, "rid": user.restaurant_id})
+    db.commit()
+    audit_log(db, user, action="DELETE", entity_type="recipe_ingredient", entity_id=ingredient_id, label=label)

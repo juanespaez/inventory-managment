@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import React, { createContext, useContext, useState, useEffect, useRef, ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
@@ -118,11 +118,51 @@ const DAYS_ES = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes"
 // ---------------------------------------------------------------------------
 // Provider
 // ---------------------------------------------------------------------------
+const PENDING_CART_KEY = "restaurant_pending_cart";
+
+const loadPendingCart = (): Record<string, PendingCartItem> => {
+  try {
+    const saved = localStorage.getItem(PENDING_CART_KEY);
+    return saved ? JSON.parse(saved) : {};
+  } catch {
+    return {};
+  }
+};
+
+const playReadyBeep = () => {
+  try {
+    const AudioCtx = (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext);
+    const ctx = new AudioCtx();
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = "sine";
+    o.frequency.setValueAtTime(880, ctx.currentTime);
+    o.frequency.setValueAtTime(1320, ctx.currentTime + 0.18);
+    g.gain.setValueAtTime(0.0001, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.6);
+    o.connect(g).connect(ctx.destination);
+    o.start();
+    o.stop(ctx.currentTime + 0.65);
+  } catch {
+    // audio not available — ignore
+  }
+};
+
 export const OrdersProvider = ({ children }: { children: ReactNode }) => {
   const { user, isAuthenticated } = useAuth();
   const queryClient = useQueryClient();
   const [shiftConfirmed, setShiftConfirmed] = useState(false);
-  const [pendingCart, setPendingCart] = useState<Record<string, PendingCartItem>>({});
+  const [pendingCart, setPendingCart] = useState<Record<string, PendingCartItem>>(loadPendingCart);
+
+  // Persist pending cart so refresh doesn't lose waiter's in-progress order
+  useEffect(() => {
+    try {
+      localStorage.setItem(PENDING_CART_KEY, JSON.stringify(pendingCart));
+    } catch {
+      // storage full or unavailable — ignore
+    }
+  }, [pendingCart]);
 
   const enabled = isAuthenticated;
 
@@ -217,6 +257,29 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
   const invalidateOrders = () => queryClient.invalidateQueries({ queryKey: ["orders"] });
   const invalidateAll = () => { invalidateTables(); invalidateOrders(); };
 
+  // ── Waiter notification: beep when a kitchen item becomes LISTO ───────────
+  const readyItemsRef = useRef<Set<string>>(new Set());
+  const readyInitedRef = useRef(false);
+  useEffect(() => {
+    const currentReady = new Set<string>();
+    orders.forEach((o) => o.items.forEach((i) => { if (i.status === "LISTO") currentReady.add(i.id); }));
+
+    if (!readyInitedRef.current) {
+      // First snapshot — don't beep for items that were already ready when we mounted
+      readyItemsRef.current = currentReady;
+      readyInitedRef.current = true;
+      return;
+    }
+
+    let hasNew = false;
+    currentReady.forEach((id) => {
+      if (!readyItemsRef.current.has(id)) hasNew = true;
+    });
+    readyItemsRef.current = currentReady;
+
+    if (hasNew && user?.role === "waiter") playReadyBeep();
+  }, [orders, user?.role]);
+
   // ── Real-time kitchen channel ─────────────────────────────────────────────
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -279,7 +342,10 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
     setPendingCart((prev) => {
       const current = prev[recipeId] ?? { qty: 0 };
       const updated = { ...current, ...patch };
-      if (updated.qty <= 0) {
+      const hasNotes = !!(updated.allergyNote || updated.pickyNote || updated.specialPrice || updated.specialPriceMotivo);
+      // Only drop the entry when qty is 0 AND there are no notes — otherwise typing
+      // allergies/preferences before incrementing qty would clear the field on every keystroke.
+      if (updated.qty <= 0 && !hasNotes) {
         const { [recipeId]: _, ...rest } = prev;
         return rest;
       }

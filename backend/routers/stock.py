@@ -12,6 +12,7 @@ router = APIRouter(dependencies=[Depends(require_roles("manager"))])
 def stock_summary(user: CurrentUser, db: Session = Depends(get_db)):
     in_stock = db.execute(text("""
         SELECT
+            i.id::text AS inventory_id,
             p.name,
             i.quantity,
             i.min_stock,

@@ -4,6 +4,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from services.auth import CurrentUser, require_roles
+from services.audit import log as audit_log
 from services.db import get_db
 
 router = APIRouter(dependencies=[Depends(require_roles("manager"))])
@@ -57,7 +58,7 @@ def list_products(user: CurrentUser, db: Session = Depends(get_db)):
                ON il.product_id    = p.id
               AND il.restaurant_id = p.restaurant_id
               AND il.quantity_remaining > 0
-        WHERE p.restaurant_id = :rid
+        WHERE p.restaurant_id = :rid AND p.status != 'inactive'
         GROUP BY p.id, p.name, rc.name, ru.name, ru.abbreviation,
                  p.price_per_unit, p.price_per_gram, p.quantity_purchased_kg,
                  i.min_stock, p.status
@@ -104,7 +105,13 @@ def update_product(product_id: str, body: ProductIn, user: CurrentUser, db: Sess
 
 @router.delete("/{product_id}", status_code=204)
 def deactivate_product(product_id: str, user: CurrentUser, db: Session = Depends(get_db)):
+    label_row = db.execute(text("""
+        SELECT name FROM products WHERE id = :id AND restaurant_id = :rid
+    """), {"id": product_id, "rid": user.restaurant_id}).first()
+    label = label_row[0] if label_row else product_id
+
     db.execute(text("""
         UPDATE products SET status = 'inactive' WHERE id = :id AND restaurant_id = :rid
     """), {"id": product_id, "rid": user.restaurant_id})
     db.commit()
+    audit_log(db, user, action="DEACTIVATE", entity_type="product", entity_id=product_id, label=label)

@@ -4,6 +4,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from services.auth import CurrentUser, require_roles
+from services.audit import log as audit_log
 from services.db import get_db
 
 router = APIRouter(dependencies=[Depends(require_roles("manager"))])
@@ -57,6 +58,11 @@ def mark_read(notification_id: str, user: CurrentUser, db: Session = Depends(get
 
 @router.delete("/{notification_id}", status_code=204)
 def delete_notification(notification_id: str, user: CurrentUser, db: Session = Depends(get_db)):
+    label_row = db.execute(text("""
+        SELECT title FROM notifications WHERE id = :id AND restaurant_id = :rid
+    """), {"id": notification_id, "rid": user.restaurant_id}).first()
+    label = label_row[0] if label_row else notification_id
+
     result = db.execute(text("""
         DELETE FROM notifications
         WHERE id = :id AND restaurant_id = :rid
@@ -65,3 +71,4 @@ def delete_notification(notification_id: str, user: CurrentUser, db: Session = D
     if not result:
         raise HTTPException(status_code=404, detail="Notificación no encontrada")
     db.commit()
+    audit_log(db, user, action="DELETE", entity_type="notification", entity_id=notification_id, label=label)

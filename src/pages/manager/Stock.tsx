@@ -1,9 +1,14 @@
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Package, CheckCircle } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { useToast } from "@/hooks/use-toast";
+import { Package, CheckCircle, Pencil } from "lucide-react";
 import { api, StockSummary } from "@/lib/api";
 
 const Stock = () => {
+  const qc = useQueryClient();
+  const { toast } = useToast();
   const { data, isLoading } = useQuery<StockSummary>({
     queryKey: ["stock-summary"],
     queryFn: () => api.stock.summary(),
@@ -11,6 +16,44 @@ const Stock = () => {
 
   const inStock = data?.in_stock ?? [];
   const sold = data?.sold_today ?? [];
+
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [draftValue, setDraftValue] = useState<string>("");
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (editingId && inputRef.current) inputRef.current.select();
+  }, [editingId]);
+
+  const updateMinStock = useMutation({
+    mutationFn: ({ id, min_stock }: { id: string; min_stock: number }) =>
+      api.inventory.updateMinStock(id, min_stock),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["stock-summary"] });
+      qc.invalidateQueries({ queryKey: ["inventory"] });
+      toast({ title: "Stock mínimo actualizado" });
+    },
+    onError: (e: Error) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  const startEdit = (id: string, currentValue: number) => {
+    setEditingId(id);
+    setDraftValue(String(currentValue));
+  };
+
+  const commit = () => {
+    if (!editingId) return;
+    const value = parseFloat(draftValue);
+    if (!isNaN(value) && value >= 0) {
+      updateMinStock.mutate({ id: editingId, min_stock: value });
+    }
+    setEditingId(null);
+  };
+
+  const cancel = () => {
+    setEditingId(null);
+    setDraftValue("");
+  };
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -48,15 +91,59 @@ const Stock = () => {
           ) : inStock.length === 0 ? (
             <p className="text-muted-foreground text-sm">No se encontraron resultados.</p>
           ) : (
-            inStock.map((item, i) => (
-              <div key={i} className="bg-card rounded-lg border border-border p-4 flex items-center justify-between">
-                <div>
-                  <p className="font-medium text-card-foreground">{item.name}</p>
-                  <p className="text-sm text-muted-foreground">{item.quantity.toLocaleString("es-CO")} (min: {item.min_stock})</p>
+            inStock.map((item) => {
+              const isEditing = editingId === item.inventory_id;
+              return (
+                <div
+                  key={item.inventory_id}
+                  className="bg-card rounded-lg border border-border p-4 flex items-center justify-between gap-4"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium text-card-foreground">{item.name}</p>
+                    <p className="text-sm text-muted-foreground flex items-center gap-2 flex-wrap">
+                      <span>{item.quantity.toLocaleString("es-CO")}</span>
+                      <span className="text-muted-foreground/70">·</span>
+                      <span>min:</span>
+                      {isEditing ? (
+                        <>
+                          <Input
+                            ref={inputRef}
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            className="h-7 w-24 text-sm"
+                            value={draftValue}
+                            onChange={(e) => setDraftValue(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") commit();
+                              if (e.key === "Escape") cancel();
+                            }}
+                            onBlur={commit}
+                            autoFocus
+                          />
+                          <span className="text-[11px] text-muted-foreground">Enter para guardar</span>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => startEdit(item.inventory_id, item.min_stock)}
+                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-muted text-foreground"
+                          aria-label="Editar stock mínimo"
+                        >
+                          <span className={item.quantity < item.min_stock ? "text-destructive font-medium" : ""}>
+                            {item.min_stock}
+                          </span>
+                          <Pencil className="w-3 h-3 text-muted-foreground" />
+                        </button>
+                      )}
+                    </p>
+                  </div>
+                  <span className="font-semibold text-foreground shrink-0">
+                    ${item.value.toLocaleString("es-CO")}
+                  </span>
                 </div>
-                <span className="font-semibold text-foreground">${item.value.toLocaleString("es-CO")}</span>
-              </div>
-            ))
+              );
+            })
           )}
         </TabsContent>
 
