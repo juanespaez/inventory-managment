@@ -10,6 +10,9 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from main import settings
+from services.logger import get_logger
+
+logger = get_logger(__name__)
 
 ALGORITHM = "HS256"
 
@@ -24,12 +27,25 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
 
 
 def authenticate(username: str, password: str, db: Session) -> dict | None:
-    row = db.execute(
-        text("SELECT * FROM users WHERE username = :u AND active = true"),
-        {"u": username.lower()},
-    ).mappings().first()
-    if not row or not bcrypt.checkpw(password.encode(), row["password_hash"].encode()):
+    logger.info(f"Login attempt for user: {username!r}")
+    try:
+        row = db.execute(
+            text("SELECT * FROM users WHERE username = :u AND active = true"),
+            {"u": username.lower()},
+        ).mappings().first()
+    except Exception as e:
+        logger.exception(f"DB error during authentication for user {username!r}: {e}")
+        raise
+
+    if not row:
+        logger.warning(f"Login failed — user not found or inactive: {username!r}")
         return None
+
+    if not bcrypt.checkpw(password.encode(), row["password_hash"].encode()):
+        logger.warning(f"Login failed — wrong password for user: {username!r}")
+        return None
+
+    logger.info(f"Login successful: {username!r} (role={row['role']})")
     return {
         "username": row["username"],
         "role": row["role"],
@@ -41,18 +57,23 @@ def authenticate(username: str, password: str, db: Session) -> dict | None:
 def create_token(data: dict) -> str:
     payload = data.copy()
     payload["exp"] = datetime.now(timezone.utc) + timedelta(minutes=settings.jwt_expire_minutes)
-    return jwt.encode(payload, settings.jwt_secret, algorithm=ALGORITHM)
+    token = jwt.encode(payload, settings.jwt_secret, algorithm=ALGORITHM)
+    logger.debug(f"JWT created for user: {data.get('username')!r}")
+    return token
 
 
 def get_current_user(token: Annotated[str, Depends(oauth2_scheme)]) -> TokenData:
     try:
         payload = jwt.decode(token, settings.jwt_secret, algorithms=[ALGORITHM])
-        return TokenData(
+        user = TokenData(
             username=payload["username"],
             role=payload["role"],
             restaurant_id=payload["restaurant_id"],
         )
-    except JWTError:
+        logger.debug(f"Token valid for user: {user.username!r} (role={user.role})")
+        return user
+    except JWTError as e:
+        logger.warning(f"Invalid JWT token: {e}")
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token inválido")
 
 
@@ -62,6 +83,9 @@ CurrentUser = Annotated[TokenData, Depends(get_current_user)]
 def require_roles(*allowed: str):
     def _dep(user: TokenData = Depends(get_current_user)) -> TokenData:
         if user.role not in allowed:
+            logger.warning(
+                f"Access denied for user {user.username!r} (role={user.role}) — required: {allowed}"
+            )
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="No autorizado")
         return user
     return _dep
