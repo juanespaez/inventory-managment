@@ -32,9 +32,9 @@ logger.info("FoodFlow backend starting up")
 # ── .env sanity checks ────────────────────────────────────────────────────────
 _WEAK_SECRETS = {"super_secret_key_123", "secret", "changeme", "your_secret_key", ""}
 if settings.jwt_secret in _WEAK_SECRETS or len(settings.jwt_secret) < 32:
-    logger.warning("⚠️  JWT_SECRET is weak or using the default — change before deploying to production!")
+    logger.warning("[!] JWT_SECRET is weak or using the default - change before deploying to production!")
 if settings.anthropic_api_key in {"tu_api_key_aqui", ""}:
-    logger.warning("⚠️  ANTHROPIC_API_KEY is not configured — AI features will not work")
+    logger.warning("[!] ANTHROPIC_API_KEY is not configured - AI features will not work")
 
 from routers import auth, tables, orders, menu, chat, recommend
 from routers import dashboard, sales, stock, providers, purchases, notifications, inventory, stats, recipes
@@ -48,9 +48,9 @@ from services.audit import ensure_table as ensure_audit_table
 try:
     with engine.connect() as conn:
         conn.execute(sql_text("SELECT 1"))
-    logger.info("Database connection verified ✓")
+    logger.info("Database connection verified [ok]")
 except Exception as e:
-    logger.error(f"⚠️  Cannot reach database at startup — check DATABASE_URL: {e}")
+    logger.error(f"[!] Cannot reach database at startup - check DATABASE_URL: {e}")
 
 try:
     ensure_audit_table(engine)
@@ -66,10 +66,10 @@ app = FastAPI(title="FoodFlow API", version="0.1.0")
 async def request_id_middleware(request: Request, call_next):
     req_id = request.headers.get("X-Request-ID") or new_request_id()
     set_request_id(req_id)
-    logger.info(f"→ {request.method} {request.url.path}")
+    logger.info(f">> {request.method} {request.url.path}")
     response = await call_next(request)
     response.headers["X-Request-ID"] = req_id
-    logger.info(f"← {request.method} {request.url.path} {response.status_code}")
+    logger.info(f"<< {request.method} {request.url.path} {response.status_code}")
     return response
 
 

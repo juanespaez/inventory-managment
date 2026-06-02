@@ -25,7 +25,7 @@ import sys
 # Separator MUST include = or : so plain English ("secret is weak") isn't matched.
 _SENSITIVE_PATTERN = re.compile(
     r"(password|token|api_key|secret|hash|authorization)"
-    r"([\s=:\"']+)"
+    r"(\s*[=:][\"'\s]*)"
     r"([^\s\"',}\]\n]+)",
     re.IGNORECASE,
 )
