@@ -1,16 +1,19 @@
-from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from services.auth import authenticate, create_token
 from services.db import get_db
+from services.rate_limiter import limiter
 
 router = APIRouter()
 
 
 class LoginRequest(BaseModel):
-    username: str
-    password: str
+    # max_length on password matters: bcrypt is intentionally slow,
+    # a huge password string is a CPU DoS vector.
+    username: str = Field(min_length=1, max_length=50)
+    password: str = Field(min_length=1, max_length=128)
 
 
 class LoginResponse(BaseModel):
@@ -22,7 +25,8 @@ class LoginResponse(BaseModel):
 
 
 @router.post("/login", response_model=LoginResponse)
-def login(req: LoginRequest, db: Session = Depends(get_db)):
+@limiter.limit("5/minute")  # max 5 login attempts per IP per minute
+def login(request: Request, req: LoginRequest, db: Session = Depends(get_db)):
     user = authenticate(req.username, req.password, db)
     if not user:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Credenciales incorrectas")
