@@ -8,8 +8,9 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { useToast } from "@/hooks/use-toast";
 import { Plus, Search, Pencil, Trash2 } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { api, ProductRow, ProductIn } from "@/lib/api";
+import { api, ProductRow, ProductIn, PagedResponse } from "@/lib/api";
 import CategoryCombobox from "@/components/CategoryCombobox";
+import { PaginationControls } from "@/components/ui/pagination-controls";
 
 const statusColor = (s: string) => {
   if (s === "In Stock") return "bg-success/10 text-success border-success/20";
@@ -24,20 +25,24 @@ const statusLabel = (s: string) => {
 };
 
 const EMPTY: ProductIn = { name: "", category: "", price_per_unit: 0, price_per_gram: 0, quantity_purchased_kg: 0, status: "active" };
+const PAGE_SIZE = 20;
 
 const Products = () => {
   const { toast } = useToast();
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<ProductRow | null>(null);
   const [form, setForm] = useState<ProductIn>(EMPTY);
   const [confirmDelete, setConfirmDelete] = useState<ProductRow | null>(null);
 
-  const { data: products = [], isLoading } = useQuery<ProductRow[]>({
-    queryKey: ["products"],
-    queryFn: () => api.products.list(),
+  const { data, isLoading } = useQuery<PagedResponse<ProductRow>>({
+    queryKey: ["products", page, search],
+    queryFn: () => api.products.listPaged(page, PAGE_SIZE, search || undefined),
   });
+  const products = data?.items ?? [];
+  const productsTotal = data?.total ?? 0;
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ["products"] });
 
@@ -78,8 +83,8 @@ const Products = () => {
     editing ? update.mutate(form) : create.mutate(form);
   };
 
-  const filtered = products.filter((p) => p.name.toLowerCase().includes(search.toLowerCase()));
   const isPending = create.isPending || update.isPending;
+  const handleSearch = (v: string) => { setSearch(v); setPage(1); };
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -93,7 +98,7 @@ const Products = () => {
 
       <div className="relative max-w-sm">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-        <Input placeholder="Buscar productos..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-10" />
+        <Input placeholder="Buscar productos..." value={search} onChange={(e) => handleSearch(e.target.value)} className="pl-10" />
       </div>
 
       <div className="bg-card rounded-xl border border-border overflow-x-auto">
@@ -112,10 +117,10 @@ const Products = () => {
           <TableBody>
             {isLoading ? (
               <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">Cargando...</TableCell></TableRow>
-            ) : filtered.length === 0 ? (
+            ) : products.length === 0 ? (
               <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">No se encontraron resultados.</TableCell></TableRow>
             ) : (
-              filtered.map((p) => (
+              products.map((p) => (
                 <TableRow key={p.id} className="hover:bg-muted/50">
                   <TableCell className="font-medium">{p.name}</TableCell>
                   <TableCell className="text-muted-foreground">{p.category ?? "—"}</TableCell>
@@ -143,6 +148,7 @@ const Products = () => {
           </TableBody>
         </Table>
       </div>
+      <PaginationControls page={page} total={productsTotal} pageSize={PAGE_SIZE} onChange={setPage} />
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-md">

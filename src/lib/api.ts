@@ -25,6 +25,17 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+export interface PagedResponse<T> {
+  items: T[];
+  total: number;
+}
+
+function pagedQs(page: number, pageSize: number, extra?: Record<string, string | undefined>): string {
+  const qs = new URLSearchParams({ limit: String(pageSize), offset: String((page - 1) * pageSize) });
+  if (extra) Object.entries(extra).forEach(([k, v]) => { if (v) qs.set(k, v); });
+  return qs.toString();
+}
+
 export const api = {
   auth: {
     login: (username: string, password: string) =>
@@ -74,10 +85,14 @@ export const api = {
 
   stock: {
     summary: () => request<StockSummary>("/stock/summary"),
+    summaryPaged: (page: number, pageSize: number, search?: string) =>
+      request<StockSummaryPaged>(`/stock/summary?${pagedQs(page, pageSize, { search })}`),
   },
 
   providers: {
     list: () => request<ProviderRow[]>("/providers"),
+    listPaged: (page: number, pageSize: number, search?: string) =>
+      request<PagedResponse<ProviderRow>>(`/providers?${pagedQs(page, pageSize, { search })}`),
     create: (data: ProviderIn) =>
       request<ProviderRow>("/providers", { method: "POST", body: JSON.stringify(data) }),
     update: (id: string, data: ProviderIn) =>
@@ -87,6 +102,8 @@ export const api = {
   },
 
   purchases: {
+    listPaged: (page: number, pageSize: number, filters?: { provider_id?: string; status?: string; search?: string }) =>
+      request<PagedResponse<PurchaseRow>>(`/purchases?${pagedQs(page, pageSize, filters)}`),
     list: (filters?: { provider_id?: string; status?: string }) => {
       const params = new URLSearchParams();
       if (filters?.provider_id) params.set("provider_id", filters.provider_id);
@@ -116,6 +133,8 @@ export const api = {
 
   recipes: {
     list: () => request<RecipeRow[]>("/recipes"),
+    listPaged: (page: number, pageSize: number, search?: string) =>
+      request<PagedResponse<RecipeRow>>(`/recipes?${pagedQs(page, pageSize, { search })}`),
     get: (id: string) => request<RecipeDetail>(`/recipes/${id}`),
     create: (data: RecipeIn) =>
       request<{ id: string }>("/recipes", { method: "POST", body: JSON.stringify(data) }),
@@ -139,7 +158,11 @@ export const api = {
 
   inventory: {
     list: () => request<InventoryRow[]>("/inventory"),
+    listPaged: (page: number, pageSize: number, search?: string, type_filter?: string) =>
+      request<PagedResponse<InventoryRow>>(`/inventory?${pagedQs(page, pageSize, { search, type_filter })}`),
     lots: () => request<LotRow[]>("/inventory/lots"),
+    lotsPaged: (page: number, pageSize: number, search?: string) =>
+      request<PagedResponse<LotRow>>(`/inventory/lots?${pagedQs(page, pageSize, { search })}`),
     create: (data: NewInventoryProductIn) =>
       request<{ id: string; product_id: string }>("/inventory", {
         method: "POST",
@@ -170,6 +193,8 @@ export const api = {
 
   products: {
     list: () => request<ProductRow[]>("/products"),
+    listPaged: (page: number, pageSize: number, search?: string) =>
+      request<PagedResponse<ProductRow>>(`/products?${pagedQs(page, pageSize, { search })}`),
     create: (data: ProductIn) =>
       request<{ id: string }>("/products", { method: "POST", body: JSON.stringify(data) }),
     update: (id: string, data: ProductIn) =>
@@ -349,6 +374,11 @@ export interface SoldItem {
 
 export interface StockSummary {
   in_stock: StockItem[];
+  sold_today: SoldItem[];
+}
+
+export interface StockSummaryPaged {
+  in_stock: PagedResponse<StockItem>;
   sold_today: SoldItem[];
 }
 

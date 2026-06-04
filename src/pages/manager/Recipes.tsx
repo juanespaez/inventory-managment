@@ -18,15 +18,18 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { useToast } from "@/hooks/use-toast";
 import { ChefHat, Plus, Search, Warehouse, FlaskConical, Pencil, Trash2, X, Eye, ChevronsUpDown, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { api, RecipeRow, RecipeIn, ProductRow, RecipeDetail } from "@/lib/api";
+import { api, RecipeRow, RecipeIn, ProductRow, RecipeDetail, PagedResponse } from "@/lib/api";
 import CategoryCombobox from "@/components/CategoryCombobox";
+import { PaginationControls } from "@/components/ui/pagination-controls";
 
 const EMPTY: RecipeIn = { name: "", portions: 1, cost_per_plate: 0, category: "" };
+const PAGE_SIZE = 12;
 
 const Recipes = () => {
   const { toast } = useToast();
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<RecipeRow | null>(null);
   const [form, setForm] = useState<RecipeIn>(EMPTY);
@@ -97,10 +100,12 @@ const Recipes = () => {
     updateIngredient.mutate({ recipeId: editing.id, ingredientId, quantity: qty });
   };
 
-  const { data: recipes = [], isLoading } = useQuery<RecipeRow[]>({
-    queryKey: ["recipes"],
-    queryFn: () => api.recipes.list(),
+  const { data, isLoading } = useQuery<PagedResponse<RecipeRow>>({
+    queryKey: ["recipes", page, search],
+    queryFn: () => api.recipes.listPaged(page, PAGE_SIZE, search || undefined),
   });
+  const recipes = data?.items ?? [];
+  const recipesTotal = data?.total ?? 0;
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ["recipes"] });
 
@@ -134,8 +139,9 @@ const Recipes = () => {
     editing ? update.mutate(form) : create.mutate(form);
   };
 
-  const filtered = recipes.filter((r) => r.name.toLowerCase().includes(search.toLowerCase()));
   const isPending = create.isPending || update.isPending;
+
+  const handleSearch = (v: string) => { setSearch(v); setPage(1); };
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -152,7 +158,7 @@ const Recipes = () => {
         <Input
           placeholder="Buscar recetas..."
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => handleSearch(e.target.value)}
           className="pl-10"
         />
       </div>
@@ -160,11 +166,12 @@ const Recipes = () => {
       {isLoading ? (
         <p className="text-muted-foreground text-sm">Cargando recetas...</p>
       ) : (
+        <>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filtered.length === 0 ? (
+          {recipes.length === 0 ? (
             <p className="text-muted-foreground text-sm col-span-full">No se encontraron resultados.</p>
           ) : (
-            filtered.map((recipe) => (
+            recipes.map((recipe) => (
               <div key={recipe.id} className="stat-card">
                 <div className="flex items-start gap-3">
                   <div className="p-2 rounded-lg bg-primary/10">
@@ -220,6 +227,8 @@ const Recipes = () => {
             ))
           )}
         </div>
+        <PaginationControls page={page} total={recipesTotal} pageSize={PAGE_SIZE} onChange={setPage} />
+        </>
       )}
 
       <Dialog open={open} onOpenChange={setOpen}>

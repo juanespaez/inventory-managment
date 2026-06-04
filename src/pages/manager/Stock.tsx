@@ -3,19 +3,32 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { Package, CheckCircle, Pencil } from "lucide-react";
-import { api, StockSummary } from "@/lib/api";
+import { Package, CheckCircle, Pencil, Search } from "lucide-react";
+import { api, StockSummaryPaged } from "@/lib/api";
+import { PaginationControls } from "@/components/ui/pagination-controls";
+
+const PAGE_SIZE = 20;
 
 const Stock = () => {
   const qc = useQueryClient();
   const { toast } = useToast();
-  const { data, isLoading } = useQuery<StockSummary>({
-    queryKey: ["stock-summary"],
-    queryFn: () => api.stock.summary(),
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [soldSearch, setSoldSearch] = useState("");
+
+  const { data, isLoading } = useQuery<StockSummaryPaged>({
+    queryKey: ["stock-summary", page, search],
+    queryFn: () => api.stock.summaryPaged(page, PAGE_SIZE, search || undefined),
   });
 
-  const inStock = data?.in_stock ?? [];
+  const inStock = data?.in_stock.items ?? [];
+  const inStockTotal = data?.in_stock.total ?? 0;
   const sold = data?.sold_today ?? [];
+  const filteredSold = soldSearch
+    ? sold.filter((s) => s.name.toLowerCase().includes(soldSearch.toLowerCase()))
+    : sold;
+
+  const handleSearch = (v: string) => { setSearch(v); setPage(1); };
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftValue, setDraftValue] = useState<string>("");
@@ -68,7 +81,7 @@ const Stock = () => {
             <Package className="w-5 h-5 text-success" />
             <span className="text-sm text-muted-foreground">En stock</span>
           </div>
-          <p className="text-2xl font-bold font-display text-foreground mt-2">{inStock.length} items</p>
+          <p className="text-2xl font-bold font-display text-foreground mt-2">{inStockTotal} items</p>
         </div>
         <div className="stat-card">
           <div className="flex items-center gap-2">
@@ -86,6 +99,10 @@ const Stock = () => {
         </TabsList>
 
         <TabsContent value="in-stock" className="mt-4 space-y-3">
+          <div className="relative max-w-sm">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <Input placeholder="Buscar productos..." value={search} onChange={(e) => handleSearch(e.target.value)} className="pl-10" />
+          </div>
           {isLoading ? (
             <p className="text-muted-foreground text-sm">Cargando...</p>
           ) : inStock.length === 0 ? (
@@ -145,15 +162,20 @@ const Stock = () => {
               );
             })
           )}
+          <PaginationControls page={page} total={inStockTotal} pageSize={PAGE_SIZE} onChange={setPage} />
         </TabsContent>
 
         <TabsContent value="sold" className="mt-4 space-y-3">
+          <div className="relative max-w-sm">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <Input placeholder="Buscar vendidos..." value={soldSearch} onChange={(e) => setSoldSearch(e.target.value)} className="pl-10" />
+          </div>
           {isLoading ? (
             <p className="text-muted-foreground text-sm">Cargando...</p>
-          ) : sold.length === 0 ? (
+          ) : filteredSold.length === 0 ? (
             <p className="text-muted-foreground text-sm">No se encontraron resultados.</p>
           ) : (
-            sold.map((item, i) => (
+            filteredSold.map((item, i) => (
               <div key={i} className="bg-card rounded-lg border border-border p-4 flex items-center justify-between">
                 <div>
                   <p className="font-medium text-card-foreground">{item.name}</p>

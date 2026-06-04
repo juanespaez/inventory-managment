@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -35,8 +35,24 @@ class NewInventoryProduct(BaseModel):
 
 
 @router.get("")
-def list_inventory(user: CurrentUser, db: Session = Depends(get_db)):
-    rows = db.execute(text("""
+def list_inventory(
+    user: CurrentUser,
+    db: Session = Depends(get_db),
+    limit: int | None = Query(None, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    search: str | None = Query(None),
+    type_filter: str | None = Query(None),
+):
+    params: dict = {"rid": user.restaurant_id}
+    extra = ""
+    if search:
+        params["search_like"] = f"%{search.lower()}%"
+        extra += " AND lower(p.name) LIKE :search_like"
+    if type_filter:
+        params["type_filter"] = type_filter
+        extra += " AND i.type = :type_filter"
+
+    main_sql = f"""
         SELECT
             i.id::text,
             p.id::text AS product_id,
@@ -57,16 +73,42 @@ def list_inventory(user: CurrentUser, db: Session = Depends(get_db)):
                ON il.product_id    = i.product_id
               AND il.restaurant_id = i.restaurant_id
               AND il.quantity_remaining > 0
-        WHERE i.restaurant_id = :rid
+        WHERE i.restaurant_id = :rid {extra}
         GROUP BY i.id, p.id, p.name, i.min_stock, i.type, i.condition
         ORDER BY i.type, p.name
-    """), {"rid": user.restaurant_id}).mappings().all()
+    """
+
+    if limit is not None:
+        total = db.execute(text(f"""
+            SELECT COUNT(*) FROM inventory i
+            JOIN products p ON p.id = i.product_id
+            WHERE i.restaurant_id = :rid {extra}
+        """), params).scalar()
+        rows = db.execute(
+            text(main_sql + " LIMIT :limit OFFSET :offset"),
+            {**params, "limit": limit, "offset": offset},
+        ).mappings().all()
+        return {"items": [dict(r) for r in rows], "total": total}
+
+    rows = db.execute(text(main_sql), params).mappings().all()
     return [dict(r) for r in rows]
 
 
 @router.get("/lots")
-def list_lots(user: CurrentUser, db: Session = Depends(get_db)):
-    rows = db.execute(text("""
+def list_lots(
+    user: CurrentUser,
+    db: Session = Depends(get_db),
+    limit: int | None = Query(None, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    search: str | None = Query(None),
+):
+    params: dict = {"rid": user.restaurant_id}
+    search_clause = ""
+    if search:
+        params["search_like"] = f"%{search.lower()}%"
+        search_clause = "AND lower(p.name) LIKE :search_like"
+
+    main_sql = f"""
         SELECT
             il.id::text,
             p.name AS product,
@@ -78,9 +120,23 @@ def list_lots(user: CurrentUser, db: Session = Depends(get_db)):
         FROM inventory_lots il
         JOIN products p ON p.id = il.product_id
         WHERE il.restaurant_id = :rid
-          AND il.quantity_remaining > 0
+          AND il.quantity_remaining > 0 {search_clause}
         ORDER BY p.name, il.received_at ASC
-    """), {"rid": user.restaurant_id}).mappings().all()
+    """
+
+    if limit is not None:
+        total = db.execute(text(f"""
+            SELECT COUNT(*) FROM inventory_lots il
+            JOIN products p ON p.id = il.product_id
+            WHERE il.restaurant_id = :rid AND il.quantity_remaining > 0 {search_clause}
+        """), params).scalar()
+        rows = db.execute(
+            text(main_sql + " LIMIT :limit OFFSET :offset"),
+            {**params, "limit": limit, "offset": offset},
+        ).mappings().all()
+        return {"items": [dict(r) for r in rows], "total": total}
+
+    rows = db.execute(text(main_sql), params).mappings().all()
     return [dict(r) for r in rows]
 
 

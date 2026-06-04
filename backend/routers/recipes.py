@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -38,8 +38,20 @@ def _resolve_category(db: Session, restaurant_id: str, name: str | None) -> str 
 
 
 @router.get("")
-def list_recipes(user: CurrentUser, db: Session = Depends(get_db)):
-    rows = db.execute(text("""
+def list_recipes(
+    user: CurrentUser,
+    db: Session = Depends(get_db),
+    limit: int | None = Query(None, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    search: str | None = Query(None),
+):
+    params: dict = {"rid": user.restaurant_id}
+    search_clause = ""
+    if search:
+        params["search_like"] = f"%{search.lower()}%"
+        search_clause = "AND lower(r.name) LIKE :search_like"
+
+    main_sql = f"""
         SELECT
             r.id::text,
             r.name,
@@ -82,10 +94,23 @@ def list_recipes(user: CurrentUser, db: Session = Depends(get_db)):
               AND il.location      = 'process'
               AND il.quantity_remaining > 0
         ) lots_process ON true
-        WHERE r.restaurant_id = :rid
+        WHERE r.restaurant_id = :rid {search_clause}
         GROUP BY r.id, r.name, r.portions, r.cost_per_plate, rc.name
         ORDER BY r.name
-    """), {"rid": user.restaurant_id}).mappings().all()
+    """
+
+    if limit is not None:
+        total = db.execute(text(f"""
+            SELECT COUNT(*) FROM recipes r
+            WHERE r.restaurant_id = :rid {search_clause}
+        """), params).scalar()
+        rows = db.execute(
+            text(main_sql + " LIMIT :limit OFFSET :offset"),
+            {**params, "limit": limit, "offset": offset},
+        ).mappings().all()
+        return {"items": [dict(r) for r in rows], "total": total}
+
+    rows = db.execute(text(main_sql), params).mappings().all()
     return [dict(r) for r in rows]
 
 

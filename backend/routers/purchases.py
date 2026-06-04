@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -41,6 +41,9 @@ def list_purchases(
     user: CurrentUser,
     provider_id: str | None = None,
     status: str | None = None,
+    search: str | None = Query(None),
+    limit: int | None = Query(None, ge=1, le=200),
+    offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ):
     filters = ["pu.restaurant_id = :rid"]
@@ -52,9 +55,12 @@ def list_purchases(
     if status:
         filters.append("pu.status = :status")
         params["status"] = status
+    if search:
+        filters.append("(lower(p.name) LIKE :search_like OR lower(COALESCE(prov.name, '')) LIKE :search_like)")
+        params["search_like"] = f"%{search.lower()}%"
 
     where = " AND ".join(filters)
-    rows = db.execute(text(f"""
+    main_sql = f"""
         SELECT
             pu.id::text,
             pu.date::text,
@@ -70,7 +76,22 @@ def list_purchases(
         LEFT JOIN providers prov ON prov.id = pu.provider_id
         WHERE {where}
         ORDER BY pu.date DESC, pu.created_at DESC
-    """), params).mappings().all()
+    """
+
+    if limit is not None:
+        total = db.execute(text(f"""
+            SELECT COUNT(*) FROM purchases pu
+            JOIN products p ON p.id = pu.product_id
+            LEFT JOIN providers prov ON prov.id = pu.provider_id
+            WHERE {where}
+        """), params).scalar()
+        rows = db.execute(
+            text(main_sql + " LIMIT :limit OFFSET :offset"),
+            {**params, "limit": limit, "offset": offset},
+        ).mappings().all()
+        return {"items": [dict(r) for r in rows], "total": total}
+
+    rows = db.execute(text(main_sql), params).mappings().all()
     return [dict(r) for r in rows]
 
 

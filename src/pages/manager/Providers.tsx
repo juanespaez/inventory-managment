@@ -9,24 +9,29 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/hooks/use-toast";
 import { Plus, Search, Truck, Pencil, Trash2 } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { api, ProviderRow, ProviderIn } from "@/lib/api";
+import { api, ProviderRow, ProviderIn, PagedResponse } from "@/lib/api";
 import CategoryCombobox from "@/components/CategoryCombobox";
+import { PaginationControls } from "@/components/ui/pagination-controls";
 
 const EMPTY: ProviderIn = { name: "", contact: "", email: "", address: "", category: "", status: "active" };
+const PAGE_SIZE = 20;
 
 const Providers = () => {
   const { toast } = useToast();
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<ProviderRow | null>(null);
   const [form, setForm] = useState<ProviderIn>(EMPTY);
   const [confirmDelete, setConfirmDelete] = useState<ProviderRow | null>(null);
 
-  const { data: providers = [], isLoading } = useQuery<ProviderRow[]>({
-    queryKey: ["providers"],
-    queryFn: () => api.providers.list(),
+  const { data, isLoading } = useQuery<PagedResponse<ProviderRow>>({
+    queryKey: ["providers", page, search],
+    queryFn: () => api.providers.listPaged(page, PAGE_SIZE, search || undefined),
   });
+  const providers = data?.items ?? [];
+  const providersTotal = data?.total ?? 0;
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ["providers"] });
 
@@ -60,8 +65,8 @@ const Providers = () => {
     editing ? update.mutate(form) : create.mutate(form);
   };
 
-  const filtered = providers.filter((p) => p.name.toLowerCase().includes(search.toLowerCase()));
   const isPending = create.isPending || update.isPending;
+  const handleSearch = (v: string) => { setSearch(v); setPage(1); };
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -75,7 +80,7 @@ const Providers = () => {
 
       <div className="relative max-w-sm">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-        <Input placeholder="Buscar proveedores..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-10" />
+        <Input placeholder="Buscar proveedores..." value={search} onChange={(e) => handleSearch(e.target.value)} className="pl-10" />
       </div>
 
       <div className="bg-card rounded-xl border border-border overflow-x-auto">
@@ -94,10 +99,10 @@ const Providers = () => {
           <TableBody>
             {isLoading ? (
               <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">Cargando...</TableCell></TableRow>
-            ) : filtered.length === 0 ? (
+            ) : providers.length === 0 ? (
               <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">No se encontraron resultados.</TableCell></TableRow>
             ) : (
-              filtered.map((provider) => (
+              providers.map((provider) => (
                 <TableRow key={provider.id} className="hover:bg-muted/50">
                   <TableCell className="font-medium">
                     <div className="flex items-center gap-2">
@@ -130,6 +135,7 @@ const Providers = () => {
           </TableBody>
         </Table>
       </div>
+      <PaginationControls page={page} total={providersTotal} pageSize={PAGE_SIZE} onChange={setPage} />
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-md">
