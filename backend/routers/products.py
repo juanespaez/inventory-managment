@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -31,8 +31,20 @@ def _resolve_category(db: Session, restaurant_id: str, name: str | None, entity_
 
 
 @router.get("")
-def list_products(user: CurrentUser, db: Session = Depends(get_db)):
-    rows = db.execute(text("""
+def list_products(
+    user: CurrentUser,
+    db: Session = Depends(get_db),
+    limit: int | None = Query(None, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    search: str | None = Query(None),
+):
+    params: dict = {"rid": user.restaurant_id}
+    search_clause = ""
+    if search:
+        params["search_like"] = f"%{search.lower()}%"
+        search_clause = "AND lower(p.name) LIKE :search_like"
+
+    main_sql = f"""
         SELECT
             p.id::text,
             p.name,
@@ -58,12 +70,25 @@ def list_products(user: CurrentUser, db: Session = Depends(get_db)):
                ON il.product_id    = p.id
               AND il.restaurant_id = p.restaurant_id
               AND il.quantity_remaining > 0
-        WHERE p.restaurant_id = :rid AND p.status != 'inactive'
+        WHERE p.restaurant_id = :rid AND p.status != 'inactive' {search_clause}
         GROUP BY p.id, p.name, rc.name, ru.name, ru.abbreviation,
                  p.price_per_unit, p.price_per_gram, p.quantity_purchased_kg,
                  i.min_stock, p.status
         ORDER BY p.name
-    """), {"rid": user.restaurant_id}).mappings().all()
+    """
+
+    if limit is not None:
+        total = db.execute(text(f"""
+            SELECT COUNT(*) FROM products p
+            WHERE p.restaurant_id = :rid AND p.status != 'inactive' {search_clause}
+        """), params).scalar()
+        rows = db.execute(
+            text(main_sql + " LIMIT :limit OFFSET :offset"),
+            {**params, "limit": limit, "offset": offset},
+        ).mappings().all()
+        return {"items": [dict(r) for r in rows], "total": total}
+
+    rows = db.execute(text(main_sql), params).mappings().all()
     return [dict(r) for r in rows]
 
 

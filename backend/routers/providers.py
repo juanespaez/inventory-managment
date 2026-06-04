@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -19,13 +19,39 @@ class ProviderIn(BaseModel):
 
 
 @router.get("")
-def list_providers(user: CurrentUser, db: Session = Depends(get_db)):
-    rows = db.execute(text("""
+def list_providers(
+    user: CurrentUser,
+    db: Session = Depends(get_db),
+    limit: int | None = Query(None, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    search: str | None = Query(None),
+):
+    params: dict = {"rid": user.restaurant_id}
+    search_clause = ""
+    if search:
+        params["search_like"] = f"%{search.lower()}%"
+        search_clause = "AND lower(name) LIKE :search_like"
+
+    if limit is not None:
+        total = db.execute(text(f"""
+            SELECT COUNT(*) FROM providers
+            WHERE restaurant_id = :rid AND status != 'inactive' {search_clause}
+        """), params).scalar()
+        rows = db.execute(text(f"""
+            SELECT id::text, name, contact, email, address, category, status, created_at::text
+            FROM providers
+            WHERE restaurant_id = :rid AND status != 'inactive' {search_clause}
+            ORDER BY name
+            LIMIT :limit OFFSET :offset
+        """), {**params, "limit": limit, "offset": offset}).mappings().all()
+        return {"items": [dict(r) for r in rows], "total": total}
+
+    rows = db.execute(text(f"""
         SELECT id::text, name, contact, email, address, category, status, created_at::text
         FROM providers
-        WHERE restaurant_id = :rid AND status != 'inactive'
+        WHERE restaurant_id = :rid AND status != 'inactive' {search_clause}
         ORDER BY name
-    """), {"rid": user.restaurant_id}).mappings().all()
+    """), params).mappings().all()
     return [dict(r) for r in rows]
 
 

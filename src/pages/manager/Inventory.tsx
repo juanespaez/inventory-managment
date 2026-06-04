@@ -19,7 +19,8 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { Plus, Search, Pencil, Trash2 } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { api, InventoryRow, LotRow, NewInventoryProductIn } from "@/lib/api";
+import { api, InventoryRow, LotRow, NewInventoryProductIn, PagedResponse } from "@/lib/api";
+import { PaginationControls } from "@/components/ui/pagination-controls";
 
 const SUBCATEGORIES = ["Cárnicos", "Lácteos", "Verduras", "Granos", "Condimentos", "Bebidas", "Otro"];
 const UNITS = ["g", "ml", "un"];
@@ -40,25 +41,43 @@ const statusColor = (s: string) => {
   return "bg-muted text-muted-foreground";
 };
 
+const PAGE_SIZE = 20;
+
 const Inventory = () => {
   const { toast } = useToast();
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
+  const [outerTab, setOuterTab] = useState("consumable");
+  const [ncTab, setNcTab] = useState<"tool" | "equipment">("tool");
+  const [itemsPage, setItemsPage] = useState(1);
+  const [lotsPage, setLotsPage] = useState(1);
   const [editingLot, setEditingLot] = useState<LotRow | null>(null);
   const [lotForm, setLotForm] = useState({ quantity_remaining: 0, location: "vault" });
   const [addOpen, setAddOpen] = useState(false);
   const [newProduct, setNewProduct] = useState<NewInventoryProductIn>(EMPTY_NEW);
   const [confirmDelete, setConfirmDelete] = useState<InventoryRow | null>(null);
 
-  const { data: items = [], isLoading } = useQuery<InventoryRow[]>({
-    queryKey: ["inventory"],
-    queryFn: () => api.inventory.list(),
-  });
+  const activeTypeFilter = outerTab === "consumable" ? "consumable" : outerTab === "non-consumable" ? ncTab : null;
 
-  const { data: lots = [] } = useQuery<LotRow[]>({
-    queryKey: ["inventory-lots"],
-    queryFn: () => api.inventory.lots(),
+  const { data: itemsData, isLoading } = useQuery<PagedResponse<InventoryRow>>({
+    queryKey: ["inventory", itemsPage, search, activeTypeFilter],
+    queryFn: () => api.inventory.listPaged(itemsPage, PAGE_SIZE, search || undefined, activeTypeFilter ?? undefined),
+    enabled: outerTab !== "lots",
   });
+  const items = itemsData?.items ?? [];
+  const itemsTotal = itemsData?.total ?? 0;
+
+  const { data: lotsData } = useQuery<PagedResponse<LotRow>>({
+    queryKey: ["inventory-lots", lotsPage, search],
+    queryFn: () => api.inventory.lotsPaged(lotsPage, PAGE_SIZE, search || undefined),
+    enabled: outerTab === "lots",
+  });
+  const lots = lotsData?.items ?? [];
+  const lotsTotal = lotsData?.total ?? 0;
+
+  const handleSearch = (v: string) => { setSearch(v); setItemsPage(1); setLotsPage(1); };
+  const handleOuterTab = (v: string) => { setOuterTab(v); setItemsPage(1); };
+  const handleNcTab = (v: string) => { setNcTab(v as "tool" | "equipment"); setItemsPage(1); };
 
   const createProduct = useMutation({
     mutationFn: (data: NewInventoryProductIn) => api.inventory.create(data),
@@ -111,15 +130,6 @@ const Inventory = () => {
     setLotForm({ quantity_remaining: lot.quantity_remaining, location: lot.location });
   };
 
-  const filterBy = (type: string) =>
-    items
-      .filter((i) => i.type === type)
-      .filter((i) => i.name.toLowerCase().includes(search.toLowerCase()));
-
-  const filteredLots = lots.filter((l) =>
-    l.product.toLowerCase().includes(search.toLowerCase())
-  );
-
   return (
     <div className="space-y-6 animate-fade-in">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -134,17 +144,17 @@ const Inventory = () => {
 
       <div className="relative max-w-sm">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-        <Input placeholder="Buscar inventario..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-10" />
+        <Input placeholder="Buscar inventario..." value={search} onChange={(e) => handleSearch(e.target.value)} className="pl-10" />
       </div>
 
-      <Tabs defaultValue="consumable">
+      <Tabs value={outerTab} onValueChange={handleOuterTab}>
         <TabsList>
           <TabsTrigger value="consumable">Materia Prima</TabsTrigger>
           <TabsTrigger value="non-consumable">No Consumibles</TabsTrigger>
           <TabsTrigger value="lots">Lotes</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="consumable" className="mt-4">
+        <TabsContent value="consumable" className="mt-4 space-y-3">
           <div className="bg-card rounded-xl border border-border overflow-x-auto">
             <Table>
               <TableHeader>
@@ -161,10 +171,10 @@ const Inventory = () => {
               <TableBody>
                 {isLoading ? (
                   <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">Cargando...</TableCell></TableRow>
-                ) : filterBy("consumable").length === 0 ? (
+                ) : items.length === 0 ? (
                   <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">No se encontraron resultados.</TableCell></TableRow>
                 ) : (
-                  filterBy("consumable").map((item) => (
+                  items.map((item) => (
                     <TableRow key={item.id}>
                       <TableCell className="font-medium">{item.name}</TableCell>
                       <TableCell>{item.vault_quantity.toLocaleString("es-CO")}</TableCell>
@@ -191,51 +201,52 @@ const Inventory = () => {
               </TableBody>
             </Table>
           </div>
+          <PaginationControls page={itemsPage} total={itemsTotal} pageSize={PAGE_SIZE} onChange={setItemsPage} />
         </TabsContent>
 
         <TabsContent value="non-consumable" className="mt-4">
-          <Tabs defaultValue="tool">
+          <Tabs value={ncTab} onValueChange={handleNcTab}>
             <TabsList>
               <TabsTrigger value="tool">Utensilios</TabsTrigger>
               <TabsTrigger value="equipment">Inmuebles</TabsTrigger>
             </TabsList>
-
-            {(["tool", "equipment"] as const).map((kind) => (
-              <TabsContent key={kind} value={kind} className="mt-4">
-                <div className="bg-card rounded-xl border border-border overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Item</TableHead>
-                        <TableHead>Cantidad</TableHead>
-                        <TableHead>Condición</TableHead>
-                        <TableHead>Estado</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {filterBy(kind).length === 0 ? (
-                        <TableRow><TableCell colSpan={4} className="text-center text-muted-foreground">No se encontraron resultados.</TableCell></TableRow>
-                      ) : (
-                        filterBy(kind).map((item) => (
-                          <TableRow key={item.id}>
-                            <TableCell className="font-medium">{item.name}</TableCell>
-                            <TableCell>{item.quantity}</TableCell>
-                            <TableCell className="text-muted-foreground">{item.condition ?? "—"}</TableCell>
-                            <TableCell>
-                              <Badge variant="outline" className={statusColor(item.status)}>{item.status}</Badge>
-                            </TableCell>
-                          </TableRow>
-                        ))
-                      )}
-                    </TableBody>
-                  </Table>
-                </div>
-              </TabsContent>
-            ))}
+            <TabsContent value={ncTab} className="mt-4 space-y-3">
+              <div className="bg-card rounded-xl border border-border overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Item</TableHead>
+                      <TableHead>Cantidad</TableHead>
+                      <TableHead>Condición</TableHead>
+                      <TableHead>Estado</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {isLoading ? (
+                      <TableRow><TableCell colSpan={4} className="text-center text-muted-foreground">Cargando...</TableCell></TableRow>
+                    ) : items.length === 0 ? (
+                      <TableRow><TableCell colSpan={4} className="text-center text-muted-foreground">No se encontraron resultados.</TableCell></TableRow>
+                    ) : (
+                      items.map((item) => (
+                        <TableRow key={item.id}>
+                          <TableCell className="font-medium">{item.name}</TableCell>
+                          <TableCell>{item.quantity}</TableCell>
+                          <TableCell className="text-muted-foreground">{item.condition ?? "—"}</TableCell>
+                          <TableCell>
+                            <Badge variant="outline" className={statusColor(item.status)}>{item.status}</Badge>
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+              <PaginationControls page={itemsPage} total={itemsTotal} pageSize={PAGE_SIZE} onChange={setItemsPage} />
+            </TabsContent>
           </Tabs>
         </TabsContent>
 
-        <TabsContent value="lots" className="mt-4">
+        <TabsContent value="lots" className="mt-4 space-y-3">
           <div className="bg-card rounded-xl border border-border overflow-x-auto">
             <Table>
               <TableHeader>
@@ -249,10 +260,10 @@ const Inventory = () => {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredLots.length === 0 ? (
+                {lots.length === 0 ? (
                   <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">No se encontraron resultados.</TableCell></TableRow>
                 ) : (
-                  filteredLots.map((lot) => (
+                  lots.map((lot) => (
                     <TableRow key={lot.id} className="hover:bg-muted/50">
                       <TableCell className="font-medium">{lot.product}</TableCell>
                       <TableCell>
@@ -276,6 +287,7 @@ const Inventory = () => {
               </TableBody>
             </Table>
           </div>
+          <PaginationControls page={lotsPage} total={lotsTotal} pageSize={PAGE_SIZE} onChange={setLotsPage} />
         </TabsContent>
       </Tabs>
 

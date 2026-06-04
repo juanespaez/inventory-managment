@@ -8,7 +8,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
 import { Search, Package, TrendingUp, Plus } from "lucide-react";
-import { api, PurchaseRow, ProviderSummary, PurchaseIn } from "@/lib/api";
+import { api, PurchaseRow, ProviderSummary, PurchaseIn, PagedResponse } from "@/lib/api";
+import { PaginationControls } from "@/components/ui/pagination-controls";
 
 const statusVariant: Record<string, "default" | "secondary" | "destructive"> = {
   pagado: "default",
@@ -17,6 +18,7 @@ const statusVariant: Record<string, "default" | "secondary" | "destructive"> = {
 };
 
 const EMPTY_FORM: PurchaseIn = { product_id: "", provider_id: "", quantity: 0, unit_price: 0, status: "pendiente", date: "" };
+const PAGE_SIZE = 20;
 
 const PurchaseHistory = () => {
   const { toast } = useToast();
@@ -24,13 +26,20 @@ const PurchaseHistory = () => {
   const [search, setSearch] = useState("");
   const [selectedProvider, setSelectedProvider] = useState("all");
   const [selectedStatus, setSelectedStatus] = useState("all");
+  const [page, setPage] = useState(1);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<PurchaseIn>(EMPTY_FORM);
 
-  const { data: purchases = [], isLoading } = useQuery<PurchaseRow[]>({
-    queryKey: ["purchases"],
-    queryFn: () => api.purchases.list(),
+  const { data, isLoading } = useQuery<PagedResponse<PurchaseRow>>({
+    queryKey: ["purchases", page, search, selectedProvider, selectedStatus],
+    queryFn: () => api.purchases.listPaged(page, PAGE_SIZE, {
+      search: search || undefined,
+      provider_id: selectedProvider !== "all" ? selectedProvider : undefined,
+      status: selectedStatus !== "all" ? selectedStatus : undefined,
+    }),
   });
+  const purchases = data?.items ?? [];
+  const purchasesTotal = data?.total ?? 0;
 
   const { data: summaries = [] } = useQuery<ProviderSummary[]>({
     queryKey: ["provider-summary"],
@@ -67,16 +76,11 @@ const PurchaseHistory = () => {
     onError: (e: Error) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
 
-  const filtered = purchases.filter((p) => {
-    const matchSearch =
-      p.product.toLowerCase().includes(search.toLowerCase()) ||
-      (p.provider ?? "").toLowerCase().includes(search.toLowerCase());
-    const matchProvider = selectedProvider === "all" || p.provider === selectedProvider;
-    const matchStatus = selectedStatus === "all" || p.status === selectedStatus;
-    return matchSearch && matchProvider && matchStatus;
-  });
+  const pageTotal = purchases.reduce((sum, p) => sum + p.total, 0);
 
-  const totalFiltered = filtered.reduce((sum, p) => sum + p.total, 0);
+  const handleSearch = (v: string) => { setSearch(v); setPage(1); };
+  const handleProviderChange = (v: string) => { setSelectedProvider(v); setPage(1); };
+  const handleStatusChange = (v: string) => { setSelectedStatus(v); setPage(1); };
 
   const handleSubmit = () => {
     if (!form.product_id || form.quantity <= 0 || form.unit_price <= 0) return;
@@ -99,9 +103,9 @@ const PurchaseHistory = () => {
         {summaries.map((prov) => (
           <div
             key={prov.provider_id}
-            onClick={() => setSelectedProvider(selectedProvider === prov.name ? "all" : prov.name)}
+            onClick={() => handleProviderChange(selectedProvider === prov.provider_id ? "all" : prov.provider_id)}
             className={`stat-card cursor-pointer transition-all border-2 ${
-              selectedProvider === prov.name ? "border-primary" : "border-transparent"
+              selectedProvider === prov.provider_id ? "border-primary" : "border-transparent"
             }`}
           >
             <div className="flex items-start justify-between">
@@ -130,22 +134,22 @@ const PurchaseHistory = () => {
             <Input
               placeholder="Buscar por producto o proveedor..."
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => handleSearch(e.target.value)}
               className="pl-9"
             />
           </div>
-          <Select value={selectedProvider} onValueChange={setSelectedProvider}>
+          <Select value={selectedProvider} onValueChange={handleProviderChange}>
             <SelectTrigger className="w-full sm:w-52">
               <SelectValue placeholder="Proveedor" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Todos los proveedores</SelectItem>
               {summaries.map((p) => (
-                <SelectItem key={p.provider_id} value={p.name}>{p.name}</SelectItem>
+                <SelectItem key={p.provider_id} value={p.provider_id}>{p.name}</SelectItem>
               ))}
             </SelectContent>
           </Select>
-          <Select value={selectedStatus} onValueChange={setSelectedStatus}>
+          <Select value={selectedStatus} onValueChange={handleStatusChange}>
             <SelectTrigger className="w-full sm:w-40">
               <SelectValue placeholder="Estado" />
             </SelectTrigger>
@@ -161,9 +165,9 @@ const PurchaseHistory = () => {
 
       <div className="bg-card rounded-xl border border-border overflow-hidden">
         <div className="p-4 border-b border-border flex items-center justify-between">
-          <p className="text-sm text-muted-foreground">{filtered.length} registros</p>
+          <p className="text-sm text-muted-foreground">{purchasesTotal} registros</p>
           <p className="font-semibold text-card-foreground">
-            Total: <span className="text-primary">${totalFiltered.toLocaleString("es-CO")}</span>
+            Total página: <span className="text-primary">${pageTotal.toLocaleString("es-CO")}</span>
           </p>
         </div>
         <div className="overflow-x-auto">
@@ -182,10 +186,10 @@ const PurchaseHistory = () => {
             <TableBody>
               {isLoading ? (
                 <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">Cargando...</TableCell></TableRow>
-              ) : filtered.length === 0 ? (
+              ) : purchases.length === 0 ? (
                 <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">No se encontraron resultados.</TableCell></TableRow>
               ) : (
-                filtered.map((p) => (
+                purchases.map((p) => (
                   <TableRow key={p.id} className="hover:bg-muted/50">
                     <TableCell className="text-sm text-muted-foreground">{p.date}</TableCell>
                     <TableCell className="font-medium text-sm">{p.provider ?? "—"}</TableCell>
@@ -212,6 +216,7 @@ const PurchaseHistory = () => {
           </Table>
         </div>
       </div>
+      <PaginationControls page={page} total={purchasesTotal} pageSize={PAGE_SIZE} onChange={setPage} />
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-md">
