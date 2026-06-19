@@ -93,6 +93,8 @@ def create_order(req: CreateOrderRequest, user: CurrentUser, db: Session = Depen
         """),
         {"tid": req.table_id, "rid": user.restaurant_id},
     ).mappings().first()
+    if row is None:
+        raise HTTPException(status_code=500, detail="No se pudo crear la orden")
 
     order_id = row["id"]
 
