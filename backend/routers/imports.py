@@ -32,7 +32,10 @@ async def import_purchases(
     if not file.filename or not file.filename.lower().endswith(".csv"):
         raise HTTPException(status_code=400, detail="Solo se aceptan archivos CSV")
 
-    content = _decode(await file.read())
+    raw = await file.read(10 * 1024 * 1024 + 1)  # read up to 10 MB + 1 byte
+    if len(raw) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="El archivo no puede superar 10 MB")
+    content = _decode(raw)
     reader = csv.DictReader(io.StringIO(content))
 
     if not reader.fieldnames:
@@ -152,7 +155,10 @@ async def import_products(
     if not file.filename or not file.filename.lower().endswith(".csv"):
         raise HTTPException(status_code=400, detail="Solo se aceptan archivos CSV")
 
-    content = _decode(await file.read())
+    raw = await file.read(10 * 1024 * 1024 + 1)
+    if len(raw) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="El archivo no puede superar 10 MB")
+    content = _decode(raw)
     reader = csv.DictReader(__import__("io").StringIO(content))
 
     if not reader.fieldnames:

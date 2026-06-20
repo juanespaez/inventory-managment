@@ -29,3 +29,6 @@ __pycache__/
 *.pyc
 *.pyo
 backend/venv/
+
+# Graphify knowledge graph (local only)
+graphify-out/

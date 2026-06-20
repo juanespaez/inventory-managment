@@ -3,7 +3,7 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from services.auth import CurrentUser
+from services.auth import CurrentUser, WaiterOrManager
 from services.db import get_db
 
 router = APIRouter()
@@ -38,7 +38,7 @@ def list_tables(user: CurrentUser, db: Session = Depends(get_db)):
 
 
 @router.patch("/{table_id}", response_model=TableOut)
-def update_table_status(table_id: str, body: TableStatusUpdate, user: CurrentUser, db: Session = Depends(get_db)):
+def update_table_status(table_id: str, body: TableStatusUpdate, user: WaiterOrManager, db: Session = Depends(get_db)):
     db.execute(
         text("UPDATE tables SET status = :status WHERE id = :id AND restaurant_id = :rid"),
         {"status": body.status, "id": table_id, "rid": user.restaurant_id},

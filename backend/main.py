@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     allowed_origins: str = "http://localhost:8080"
     database_url: str
     jwt_secret: str
-    jwt_expire_minutes: int = 480
+    jwt_expire_minutes: int = 60
     anthropic_api_key: str = ""
 
     class Config:
@@ -33,7 +33,7 @@ logger.info("FoodFlow backend starting up")
 # ── .env sanity checks ────────────────────────────────────────────────────────
 _WEAK_SECRETS = {"super_secret_key_123", "secret", "changeme", "your_secret_key", ""}
 if settings.jwt_secret in _WEAK_SECRETS or len(settings.jwt_secret) < 32:
-    logger.warning("[!] JWT_SECRET is weak or using the default - change before deploying to production!")
+    raise RuntimeError("JWT_SECRET is weak or default — refusing to start. Set a strong secret (>=32 chars).")
 if settings.anthropic_api_key in {"tu_api_key_aqui", ""}:
     logger.warning("[!] ANTHROPIC_API_KEY is not configured - AI features will not work")
 
@@ -105,9 +105,19 @@ async def global_exception_handler(request: Request, exc: Exception):
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[o.strip() for o in settings.allowed_origins.strip().split(",")],
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
 )
+
+
+@app.middleware("http")
+async def security_headers_middleware(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    return response
 
 app.include_router(auth.router,          prefix="/auth",          tags=["auth"])
 app.include_router(tables.router,        prefix="/tables",        tags=["tables"])
