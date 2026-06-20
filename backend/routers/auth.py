@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from services.auth import authenticate, create_token
+from services.auth import authenticate, create_token, revoke_token, CurrentUser
 from services.db import get_db
 from services.rate_limiter import limiter
 
@@ -32,3 +32,9 @@ def login(request: Request, req: LoginRequest, db: Session = Depends(get_db)):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Credenciales incorrectas")
     token = create_token(user)
     return LoginResponse(token=token, **user)
+
+
+@router.post("/logout", status_code=204)
+def logout(user: CurrentUser):
+    revoke_token(user.jti)
+    return None
