@@ -43,6 +43,7 @@ export const api = {
         "/auth/login",
         { method: "POST", body: JSON.stringify({ username, password }) }
       ),
+    logout: () => request<void>("/auth/logout", { method: "POST" }),
   },
 
   tables: {
