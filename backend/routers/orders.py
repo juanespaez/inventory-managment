@@ -3,7 +3,7 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from services.auth import CurrentUser
+from services.auth import CurrentUser, WaiterOrManager
 from services.db import get_db
 
 router = APIRouter()
@@ -84,7 +84,7 @@ def list_active_orders(user: CurrentUser, db: Session = Depends(get_db)):
 
 
 @router.post("", response_model=OrderOut, status_code=201)
-def create_order(req: CreateOrderRequest, user: CurrentUser, db: Session = Depends(get_db)):
+def create_order(req: CreateOrderRequest, user: WaiterOrManager, db: Session = Depends(get_db)):
     row = db.execute(
         text("""
             INSERT INTO orders (table_id, restaurant_id)
@@ -98,6 +98,7 @@ def create_order(req: CreateOrderRequest, user: CurrentUser, db: Session = Depen
 
     order_id = row["id"]
 
+    is_manager = user.role == "manager"
     for item in req.items:
         db.execute(
             text("""
@@ -111,7 +112,8 @@ def create_order(req: CreateOrderRequest, user: CurrentUser, db: Session = Depen
             {
                 "oid": order_id, "mid": item.menu_item_id, "qty": item.qty,
                 "rid": user.restaurant_id,
-                "sp": item.special_price, "spr": item.special_price_reason,
+                "sp": item.special_price if is_manager else None,
+                "spr": item.special_price_reason if is_manager else None,
                 "pn": item.picky_note, "an": item.allergy_note,
             },
         )
@@ -174,7 +176,7 @@ def bulk_update_items_status(
 
 
 @router.post("/{order_id}/close", response_model=dict)
-def close_order(order_id: str, user: CurrentUser, db: Session = Depends(get_db)):
+def close_order(order_id: str, user: WaiterOrManager, db: Session = Depends(get_db)):
     row = db.execute(
         text("SELECT table_id FROM orders WHERE id = :oid AND restaurant_id = :rid"),
         {"oid": order_id, "rid": user.restaurant_id},
