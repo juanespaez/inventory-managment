@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from typing import Annotated
+import uuid
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
@@ -16,14 +17,21 @@ logger = get_logger(__name__)
 
 ALGORITHM = "HS256"
 
+# In-memory denylist — resets on restart but prevents revocation gap within a session.
+_revoked_jtis: set[str] = set()
+
 
 class TokenData(BaseModel):
     username: str
     role: str
     restaurant_id: str
+    jti: str
 
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
+
+
+_DUMMY_HASH = bcrypt.hashpw(b"dummy", bcrypt.gensalt())
 
 
 def authenticate(username: str, password: str, db: Session) -> dict | None:
@@ -35,10 +43,14 @@ def authenticate(username: str, password: str, db: Session) -> dict | None:
         ).mappings().first()
     except Exception as e:
         logger.exception(f"DB error during authentication for user {username!r}: {e}")
-        raise
+        # Don't leak DB errors — equalize to generic auth failure
+        bcrypt.checkpw(password.encode(), _DUMMY_HASH)
+        return None
 
     if not row:
         logger.warning(f"Login failed — user not found or inactive: {username!r}")
+        # Run dummy compare to equalize timing and prevent username enumeration
+        bcrypt.checkpw(password.encode(), _DUMMY_HASH)
         return None
 
     if not bcrypt.checkpw(password.encode(), row["password_hash"].encode()):
@@ -56,22 +68,33 @@ def authenticate(username: str, password: str, db: Session) -> dict | None:
 
 def create_token(data: dict) -> str:
     payload = data.copy()
+    payload["jti"] = uuid.uuid4().hex
     payload["exp"] = datetime.now(timezone.utc) + timedelta(minutes=settings.jwt_expire_minutes)
     token = jwt.encode(payload, settings.jwt_secret, algorithm=ALGORITHM)
     logger.debug(f"JWT created for user: {data.get('username')!r}")
     return token
 
 
+def revoke_token(jti: str) -> None:
+    _revoked_jtis.add(jti)
+
+
 def get_current_user(token: Annotated[str, Depends(oauth2_scheme)]) -> TokenData:
     try:
         payload = jwt.decode(token, settings.jwt_secret, algorithms=[ALGORITHM])
+        jti = payload.get("jti", "")
+        if jti in _revoked_jtis:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token revocado")
         user = TokenData(
             username=payload["username"],
             role=payload["role"],
             restaurant_id=payload["restaurant_id"],
+            jti=jti,
         )
         logger.debug(f"Token valid for user: {user.username!r} (role={user.role})")
         return user
+    except HTTPException:
+        raise
     except JWTError as e:
         logger.warning(f"Invalid JWT token: {e}")
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token inválido")
